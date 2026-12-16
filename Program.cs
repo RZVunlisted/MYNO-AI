@@ -315,12 +315,6 @@ internal sealed class NovaWindow : Form
                     await WriteHttpResponseAsync(stream, 200, "application/json; charset=utf-8", JsonSerializer.SerializeToUtf8Bytes(new { opened = true }), token);
                     return;
                 }
-                if (requestPath == "/account/github/logout" && method == "POST")
-                {
-                    Process.Start(new ProcessStartInfo("https://github.com/logout") { UseShellExecute = true });
-                    await WriteHttpResponseAsync(stream, 200, "application/json; charset=utf-8", JsonSerializer.SerializeToUtf8Bytes(new { opened = true }), token);
-                    return;
-                }
                 if (requestPath == "/workspace/status" && method == "GET")
                 {
                     await WriteHttpResponseAsync(stream, 200, "application/json; charset=utf-8", JsonSerializer.SerializeToUtf8Bytes(new { path = workspaceRoot }), token);
