@@ -1,8 +1,13 @@
-name: Build MYNO AI release
+name: Publish latest MYNO AI build
 
 on:
-  release:
-    types: [published]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: myno-latest-release
+  cancel-in-progress: false
 
 permissions:
   contents: write
@@ -21,11 +26,24 @@ jobs:
 
       - name: Build Windows app
         shell: pwsh
-        run: dotnet publish NovaWindowsApp.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true "-p:Version=$($env:GITHUB_REF_NAME.TrimStart('v'))" -o publish
+        run: |
+          $buildVersion = "1.0.$($env:GITHUB_RUN_NUMBER)"
+          dotnet publish NovaWindowsApp.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true "-p:Version=$buildVersion" -o publish
+          if ($LASTEXITCODE -ne 0) { throw 'Windows build failed.' }
 
-      - name: Attach the Windows executable to the release
+      - name: Publish latest, then remove previous releases
         env:
           GH_TOKEN: ${{ github.token }}
         shell: pwsh
-        run: gh release upload $env:GITHUB_REF_NAME .\publish\MYNOAI.exe --clobber
+        run: |
+          $newTag = "v1.0.$($env:GITHUB_RUN_NUMBER)"
+          gh release create $newTag .\publish\MYNOAI.exe --target $env:GITHUB_SHA --title "MYNO AI $newTag" --notes 'The newest automatically built Windows version of MYNO AI.' --latest
+          if ($LASTEXITCODE -ne 0) { throw 'Could not publish the new MYNO release.' }
+          $releases = gh release list --json tagName --jq '.[].tagName'
+          if ($LASTEXITCODE -ne 0) { throw 'Could not list existing releases.' }
+          foreach ($oldTag in $releases) {
+            if ($oldTag -eq $newTag) { continue }
+            gh release delete $oldTag --cleanup-tag --yes
+            if ($LASTEXITCODE -ne 0) { throw "Could not remove previous release $oldTag." }
+          }
 

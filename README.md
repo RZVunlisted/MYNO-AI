@@ -1,8 +1,8 @@
 # MYNO AI
 
-MYNO AI is a Windows desktop assistant that uses local Ollama models. The app includes a WebView2 interface, optional voice features, a scoped project workspace, and a local image-service connection.
+MYNO AI is a Windows desktop assistant with a WebView2 interface, optional voice features, a scoped project workspace, and local image-generation support.
 
-**Developer:** Jean Nicklas Laydorff
+**Developer:** Rezov
 
 ## Build on Windows
 
@@ -14,15 +14,8 @@ dotnet publish NovaWindowsApp.csproj -c Release -r win-x64 --self-contained true
 
 The app executable is written to `publish/MYNOAI.exe`.
 
-## Local services
+## Updates and downloads
 
-- Ollama is optional and runs locally on the PC.
-- The image-generation connection expects a local ComfyUI service.
-- Supertonic voice assets are installed separately and are not stored in this repository.
+Every push to `main` builds the Windows executable, publishes it as the latest GitHub release, then removes the previous releases. The app's **Update** button opens the latest release page. **Download latest version** opens the current `MYNOAI.exe` directly.
 
-## Releases
-
-Tag a version as `vMAJOR.MINOR.PATCH` (for example `v1.0.0`). The GitHub Actions workflow builds the Windows executable and attaches it to a GitHub Release.
-
-This repository is private. The app's Update button opens this repository's Releases page; GitHub requires you to sign in before viewing or downloading private releases.
-
+The repository is private, so GitHub requires you to sign in and have access before downloading. The permanent download address is `https://github.com/RZVunlisted/MYNO-AI/releases/latest/download/MYNOAI.exe`.

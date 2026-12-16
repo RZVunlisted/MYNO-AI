@@ -308,6 +308,13 @@ internal sealed class NovaWindow : Form
                     await WriteHttpResponseAsync(stream, 200, "application/json; charset=utf-8", JsonSerializer.SerializeToUtf8Bytes(new { opened = true }), token);
                     return;
                 }
+                if (requestPath == "/updates/download" && method == "POST")
+                {
+                    var downloadUrl = $"https://github.com/{GitHubRepository}/releases/latest/download/MYNOAI.exe";
+                    Process.Start(new ProcessStartInfo(downloadUrl) { UseShellExecute = true });
+                    await WriteHttpResponseAsync(stream, 200, "application/json; charset=utf-8", JsonSerializer.SerializeToUtf8Bytes(new { opened = true }), token);
+                    return;
+                }
                 if (requestPath == "/workspace/status" && method == "GET")
                 {
                     await WriteHttpResponseAsync(stream, 200, "application/json; charset=utf-8", JsonSerializer.SerializeToUtf8Bytes(new { path = workspaceRoot }), token);
