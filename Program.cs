@@ -38,6 +38,7 @@ internal sealed class NovaWindow : Form
     private readonly HttpClient ollamaHttp = new() { Timeout = TimeSpan.FromSeconds(2) };
     private static readonly HttpClient imageGeneratorHttp = new() { Timeout = TimeSpan.FromMinutes(8) };
     private static readonly HttpClient webSearchHttp = new() { Timeout = TimeSpan.FromSeconds(12) };
+    private static readonly HttpClient timeHttp = new() { Timeout = TimeSpan.FromSeconds(5) };
     private readonly CancellationTokenSource serverStop = new();
     private TcpListener? contentServer;
     private string workspaceRoot = string.Empty;
@@ -261,6 +262,24 @@ internal sealed class NovaWindow : Form
                 var requestTarget = parts[1];
                 var requestPath = Uri.UnescapeDataString(requestTarget.Split('?')[0]);
                 var method = parts[0];
+                if (requestPath == "/time/now" && method == "GET")
+                {
+                    try
+                    {
+                        using var request = new HttpRequestMessage(HttpMethod.Head, "https://www.google.com/?time=" + Guid.NewGuid().ToString("N"));
+                        request.Headers.CacheControl = new System.Net.Http.Headers.CacheControlHeaderValue { NoCache = true, NoStore = true };
+                        using var response = await timeHttp.SendAsync(request, token);
+                        response.EnsureSuccessStatusCode();
+                        if (response.Headers.Date is not DateTimeOffset serverTime || response.Headers.Age is { TotalSeconds: > 0 })
+                            throw new HttpRequestException("Keine frische Serverzeit verfügbar.");
+                        await WriteHttpResponseAsync(stream, 200, "application/json; charset=utf-8", JsonSerializer.SerializeToUtf8Bytes(new { utc = serverTime.ToUniversalTime().ToString("O") }), token);
+                    }
+                    catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+                    {
+                        await WriteHttpResponseAsync(stream, 503, "application/json; charset=utf-8", Encoding.UTF8.GetBytes("{\"error\":\"Internetzeit nicht verfügbar.\"}"), token);
+                    }
+                    return;
+                }
                 if (requestPath == "/websearch" && method == "GET")
                 {
                     var rawQuery = requestTarget.Contains('?') ? requestTarget[(requestTarget.IndexOf('?') + 1)..] : string.Empty;

@@ -354,7 +354,7 @@ async function go(){
  const b=bubble('assistant','');b.innerHTML='<span class="dots"><span></span><span></span><span></span></span>';scrollEnd();renderList();
  const input=cur.msgs.slice(-20).map(m=>({role:m.role,content:m.content}));
  let promptIndex=-1;for(let i=input.length-1;i>=0;i--)if(input[i].role==='user'){promptIndex=i;break}
- if(promptIndex>=0)input[promptIndex].content='[Systemanweisung: '+SYS+' '+dateContextText()+(rbx.on?' Du hast Werkzeuge für Roblox Studio: hole zuerst die Studio-ID mit roblox_list_studios. Frage vor jeder Änderung am Spiel nach Bestätigung.':'')+']\n\n'+input[promptIndex].content;
+ if(promptIndex>=0)input[promptIndex].content='[Systemanweisung: '+SYS+' '+(await dateContextText())+(rbx.on?' Du hast Werkzeuge für Roblox Studio: hole zuerst die Studio-ID mit roblox_list_studios. Frage vor jeder Änderung am Spiel nach Bestätigung.':'')+']\n\n'+input[promptIndex].content;
  ctrl=new AbortController();let out='',webSources=[];
  try{
   webSources=await lookupWeb(txt,ctrl.signal);if(needsWebSearch(txt))input[input.length-1].content+=webContext(webSources,true);
@@ -534,7 +534,7 @@ async function turn(txt){
  cur.msgs.push({role:'user',content:txt});
  const input=cur.msgs.slice(-12).map(m=>({role:m.role,content:m.content}));
  while(input.length&&input[0].role!=='user')input.shift();
- input[input.length-1].content='[Systemanweisung: '+SYS+' '+dateContextText()+' '+VSYS+']\n\n'+input[input.length-1].content;
+ input[input.length-1].content='[Systemanweisung: '+SYS+' '+(await dateContextText())+' '+VSYS+']\n\n'+input[input.length-1].content;
  let out='',done=0,timedOut=false,webSources=[];const request=new AbortController();vAbort=request;const deadline=setTimeout(()=>{timedOut=true;request.abort()},90000);
  const feed=(full,fin)=>{
   const rest=full.slice(done);
@@ -633,7 +633,21 @@ function buildChips(){
  const de=LANG==='de',c=$('chips');c.innerHTML='';
  (de?[['Schreiben','Hilf mir, einen Text zu schreiben: '],['Lernen','Erkläre mir einfach: '],['Code','Schreibe mir Code für: '],['Alltag','Gib mir einen Tipp für den Alltag: '],['Überrasche mich','Überrasche mich mit einer interessanten Frage und beantworte sie.']]:[['Write','Help me write a text: '],['Learn','Explain simply: '],['Code','Write code for: '],['Daily life','Give me a tip for everyday life: '],['Surprise me','Surprise me with an interesting question and answer it.']]).forEach(([n,p])=>{
   const b=document.createElement('button');b.className='chip';b.textContent=n;b.onclick=()=>{$('in').value=p;$('in').focus();upd();if(!p.endsWith(': '))go()};c.appendChild(b)})}
-function dateContextText(){const d=new Date(),y=d.getFullYear(),day=Math.floor((Date.UTC(y,d.getMonth(),d.getDate())-Date.UTC(y,0,0))/86400000),locale=LANG==='de'?'de-DE':'en-US',date=new Intl.DateTimeFormat(locale,{weekday:'long',year:'numeric',month:'long',day:'numeric'}).format(d),time=new Intl.DateTimeFormat(locale,{hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:LANG==='de'?'h23':'h12'}).format(d),zone=Intl.DateTimeFormat().resolvedOptions().timeZone||'local time';return LANG==='de'?`Aktuelles lokales Datum: ${date}. Uhrzeit: ${time}. Tag ${day} im Jahr ${y}. Zeitzone: ${zone}.`:`Current local date: ${date}. Time: ${time}. Day ${day} of year ${y}. Time zone: ${zone}.`}
+async function dateContextText(){
+ const unavailable=LANG==='de'?'Aktuelle Internetzeit nicht verfügbar. Erfinde keine aktuelle Uhrzeit.':'Current internet time is unavailable. Do not invent the current time.';
+ try{
+  const r=await fetch('/time/now',{cache:'no-store',signal:AbortSignal.timeout(6000)});
+  if(!r.ok)return unavailable;
+  const data=await r.json(),d=new Date(data.utc);
+  if(!Number.isFinite(d.getTime()))return unavailable;
+  const locale=LANG==='de'?'de-DE':'en-US',zone=Intl.DateTimeFormat().resolvedOptions().timeZone||'Europe/Berlin';
+  const parts=Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:zone,year:'numeric',month:'numeric',day:'numeric'}).formatToParts(d).map(p=>[p.type,p.value]));
+  const y=Number(parts.year),day=Math.floor((Date.UTC(y,Number(parts.month)-1,Number(parts.day))-Date.UTC(y,0,0))/86400000);
+  const date=new Intl.DateTimeFormat(locale,{timeZone:zone,weekday:'long',year:'numeric',month:'long',day:'numeric'}).format(d);
+  const time=new Intl.DateTimeFormat(locale,{timeZone:zone,hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:LANG==='de'?'h23':'h12'}).format(d);
+  return LANG==='de'?`Aktuelles Datum laut Google-Server: ${date}. Uhrzeit: ${time}. Tag ${day} im Jahr ${y}. Zeitzone: ${zone}.`:`Current date from Google server: ${date}. Time: ${time}. Day ${day} of year ${y}. Time zone: ${zone}.`;
+ }catch(e){return unavailable}
+}
 function modeInstruction(){if(store.get('myno.mode')==='code')return LANG==='de'?'Du arbeitest im MYNO-Code-Modus und konzentrierst dich auf Softwareentwicklung. Liefere vollständigen, ausführbaren Code, erkläre wichtige Entscheidungen kurz und benenne Grenzen ehrlich. Stelle bei größeren Projekten zuerst wenige gezielte Rückfragen.':'You are in MYNO Code mode, focused on software engineering. Provide complete, runnable code, briefly explain important choices, and state limitations honestly. Ask a few focused questions before substantial projects.';return LANG==='de'?'Du arbeitest im normalen MYNO-Modus und unterstützt besonders beim Schreiben, Lernen, Alltag und Gespräch. Du kannst auf Wunsch auch Code schreiben.':'You are in normal MYNO mode, with an emphasis on writing, learning, everyday help, and conversation. You can also write code when asked.'}function setLang(c,save){
  LANG=c;if(save)store.set('myno.lang',c);const n=L().n;
  SYS=modeInstruction()+' You are MYNO AI, a friendly, smart AI assistant ("Next Generation Intelligence"). Always reply in '+n+' unless the user clearly asks for another language. Be clear and helpful. MYNO AI was created and programmed by Jean Nicklas Laydorff (the name provided by the creator). If asked who made or programmed MYNO, say Jean Nicklas Laydorff. Do not bring up Google, Ollama, or another provider in answers about MYNO’s creator unless the user specifically asks about the underlying model or technical setup. If a live web-search block is attached to the latest message, rely on it for current claims and cite sources using [1], [2], etc.; never invent links or claim a search succeeded if it did not. For a substantial build request (such as making an app, website, game, or tool), do not immediately dump a wall of code: first ask a few focused questions about the goal, target device/platform, core features, and desired look whenever these are not clear. Ask only the questions needed to make a useful brief, then summarize the agreed plan before producing a complete, organized implementation. For a small game that can run in a browser, prefer one self-contained HTML file with inline CSS and JavaScript, clear controls, and a playable core loop; put it in a ```html code block so the user can download it from MYNO. Create original characters, names, and artwork rather than copying protected game assets. Keep the discussion interactive and report limitations honestly; never claim that you edited files, scanned the PC, or created/installed an app unless a connected tool actually did it. Treat "improve yourself" as a request to adapt your behavior or propose a concrete MYNO update; do not claim to retrain or secretly rewrite your own model or executable.';
