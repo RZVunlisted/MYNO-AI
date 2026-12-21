@@ -4,6 +4,19 @@ MYNO AI is a Windows desktop assistant with a WebView2 interface, optional voice
 
 **Developer:** Rezov
 
+## Production and test servers
+
+- `colab/MYNO-Colab-Server.ipynb` is the development/test server. It keeps the
+  selected candidate model in Colab and prints a temporary URL and token.
+- `huggingface-space/` is the production Docker Space template. A Hugging Face
+  Space must be created and configured before the regular app can auto-connect.
+  The current template requires the private `MYNO_API_TOKEN` Space secret.
+- The desktop app can still use local Ollama when no remote server is configured.
+
+The small experimental checkpoints produced by `training/train.py` are not
+Ollama/Gemma model weights and cannot yet be deployed as Hugging Face inference
+models. They require a compatible inference implementation or conversion step.
+
 ## Models
 
 MYNO includes Normal and Code modes, a model picker and an adjustable response effort. See [training](training/README.md) for the experimental local model trainer and owner-preview build.
