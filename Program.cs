@@ -106,7 +106,6 @@ internal sealed class NovaWindow : Form
                 await resource.CopyToAsync(output);
             }
 
-            await StartOllamaIfNeededAsync();
             StartLocalContentServer(htmlPath, helperPath, ttsAssetsFolder);
 
             var environment = await CoreWebView2Environment.CreateAsync(null, profileFolder);
@@ -279,6 +278,21 @@ internal sealed class NovaWindow : Form
                 var requestTarget = parts[1];
                 var requestPath = Uri.UnescapeDataString(requestTarget.Split('?')[0]);
                 var method = parts[0];
+                if (requestPath == "/ollama/start" && method == "POST")
+                {
+                    try
+                    {
+                        await StartOllamaIfNeededAsync();
+                        await WriteHttpResponseAsync(stream, 200, "application/json; charset=utf-8",
+                            Encoding.UTF8.GetBytes("{\"started\":true}"), token);
+                    }
+                    catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception or TaskCanceledException)
+                    {
+                        await WriteHttpResponseAsync(stream, 503, "application/json; charset=utf-8",
+                            JsonSerializer.SerializeToUtf8Bytes(new { error = ex.Message }), token);
+                    }
+                    return;
+                }
                 if (requestPath == "/models/local/status" && method == "GET")
                 {
                     var names = OwnerPreview && Directory.Exists(ModelFolder)

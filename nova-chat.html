@@ -158,6 +158,10 @@ body.snowy #snow{display:block;position:fixed;inset:0;width:100%;height:100%;z-i
  <div class="ctl"><label>Language / Sprache</label><select id="lang" class="btn" style="color:var(--tx)"></select></div>
   <div class="ctl"><label for="mynoMode">MYNO-Modus</label><select id="mynoMode" class="btn" style="color:var(--tx)"><option value="normal">Normal MYNO</option><option value="code">MYNO Code</option></select></div>
   <div class="ctl"><label for="effortSetting">Aufwand / Effort</label><select id="effortSetting" class="btn" style="color:var(--tx)"></select></div>
+  <div class="ctl" style="display:block"><h3>MYNO Colab-Verbindung</h3><p style="color:var(--mut);font-size:13px">URL und Token aus dem MYNO-Colab-Notebook einfügen. Ohne URL verwendet MYNO Ollama auf diesem PC.</p></div>
+  <div class="ctl"><label for="colabUrl">Colab-Server-URL</label><input id="colabUrl" class="btn" type="url" placeholder="https://….trycloudflare.com" autocomplete="off"></div>
+  <div class="ctl"><label for="colabToken">Colab-Zugriffstoken</label><input id="colabToken" class="btn" type="password" placeholder="Token aus dem Notebook" autocomplete="new-password"></div>
+  <div class="ctl"><button class="btn pr" id="colabConnect" type="button">Colab verbinden</button></div>
   <div class="ctl" hidden style="display:none"><h3>MYNO Models</h3><p id="modelHelp"></p><div id="modelMappings"></div><button class="btn" id="reloadProfiles" type="button">↻ Models</button></div>
   <div class="ctl" id="trainControls" style="display:none"><button class="btn" id="trainModel" type="button">Modell erstellen / weitertrainieren</button></div>
   <div class="ctl" id="baseFallbackControl" style="display:none"><label for="baseFallback">Lokales Basismodell bei unbekannten Fragen</label><input id="baseFallback" type="checkbox" checked></div>
@@ -658,10 +662,11 @@ async function refreshLocalProfiles(){
  try{const r=await fetch('/models/local/status',{cache:'no-store'});localProfiles=r.ok?await r.json():[]}catch(e){localProfiles=[]}
  renderModelControls();
 }
-function ollamaCfg(){return{url:'http://127.0.0.1:11434',model:profileBackend(activeProfile())}}
+function ollamaCfg(){const url=(store.get('myno.colab.url')||'').trim().replace(/\/+$/,'');return{url:url||'http://127.0.0.1:11434',token:store.get('myno.colab.token')||'',remote:!!url,model:profileBackend(activeProfile())}}
+function ollamaFetch(path,options){const c=ollamaCfg();const headers={...(options?.headers||{})};if(c.remote&&c.token)headers.Authorization='Bearer '+c.token;return fetch(c.url+path,{...options,headers})}
 async function refreshOllamaModels(){
  const b=$('omrefresh'),list=$('omodel-list'),input=$('omodel');b.disabled=true;const old=b.textContent;b.textContent=LANG==='de'?'Suche …':'Loading …';
- try{const r=await fetch(ollamaCfg().url+'/api/tags');if(!r.ok)throw new Error('HTTP '+r.status);const data=await r.json();const models=(data.models||[]).map(m=>m.name).filter(Boolean);installedModels=models;list.innerHTML='';models.forEach(name=>{const o=document.createElement('option');o.value=name;list.appendChild(o)});const saved=store.get('nova.omodel')||'';input.value=models.includes(saved)?saved:(models[0]||'');if(input.value)store.set('nova.omodel',input.value)
+ try{const r=await ollamaFetch('/api/tags');if(!r.ok)throw new Error('HTTP '+r.status);const data=await r.json();const models=(data.models||[]).map(m=>m.name).filter(Boolean);installedModels=models;list.innerHTML='';models.forEach(name=>{const o=document.createElement('option');o.value=name;list.appendChild(o)});const saved=store.get('nova.omodel')||'';input.value=models.includes(saved)?saved:(models[0]||'');if(input.value)store.set('nova.omodel',input.value)
  }catch(e){input.value='';installedModels=[]}
  finally{b.disabled=false;b.textContent=old;renderModelControls()}
 }
@@ -692,7 +697,7 @@ async function ollamaSample(input,opts){
  if(opts.tools&&opts.tools.length&&opts.executeTool){
   for(let step=0;step<8;step++){
    let response;
-   try{response=await fetch(c.url+'/api/chat',{method:'POST',signal:opts.signal,headers:{'Content-Type':'application/json'},body:JSON.stringify({model:c.model,messages:msgs,tools:opts.tools,stream:false,options:{num_predict:effortValue().tokens}})})}
+   try{response=await ollamaFetch('/api/chat',{method:'POST',signal:opts.signal,headers:{'Content-Type':'application/json'},body:JSON.stringify({model:c.model,messages:msgs,tools:opts.tools,stream:false,options:{num_predict:effortValue().tokens}})})}
    catch(e){if(e&&e.name==='AbortError')throw e;throw new Error('Ollama ist nicht erreichbar unter '+c.url+'. Läuft Ollama?')}
    if(!response.ok){let detail='';try{detail=(await response.text()).slice(0,240)}catch(e){}throw new Error('Ollama-Projektmodus-Fehler '+response.status+(detail?': '+detail:''))}
    const data=await response.json(),message=data.message||{},calls=Array.isArray(message.tool_calls)?message.tool_calls:[];
@@ -708,7 +713,7 @@ async function ollamaSample(input,opts){
   throw new Error(LANG==='de'?'MYNO hat zu viele Projektschritte benötigt. Bitte teile den Auftrag in kleinere Schritte.':'MYNO needed too many project steps. Please split the request into smaller steps.');
  }
  let res;
- try{res=await fetch(c.url+'/api/chat',{method:'POST',signal:opts.signal,headers:{'Content-Type':'application/json'},body:JSON.stringify({model:c.model,messages:msgs,stream:true,options:{num_predict:effortValue().tokens}})})}
+ try{res=await ollamaFetch('/api/chat',{method:'POST',signal:opts.signal,headers:{'Content-Type':'application/json'},body:JSON.stringify({model:c.model,messages:msgs,stream:true,options:{num_predict:effortValue().tokens}})})}
  catch(e){if(e&&e.name==='AbortError')throw e;throw new Error('Ollama nicht erreichbar unter '+c.url+'. Läuft Ollama? Bei einer lokalen Datei muss es mit OLLAMA_ORIGINS=* gestartet sein.')}
  if(!res.ok){let t='';try{t=await res.text()}catch(e){}throw new Error('Ollama-Fehler '+res.status+(t?': '+t.slice(0,160):''))}
  const rd=res.body.getReader(),dec=new TextDecoder();let buf='',text='';
@@ -723,6 +728,18 @@ $('src').value='auto';store.set('nova.src','auto');$('omodel').value=store.get('
 $('src').onchange=e=>store.set('nova.src',e.target.value);
 $('omodel').oninput=e=>store.set('nova.omodel',e.target.value.trim());
 $('omrefresh').onclick=refreshOllamaModels;
+$('colabUrl').value=store.get('myno.colab.url')||'';
+$('colabToken').value=store.get('myno.colab.token')||'';
+$('colabConnect').onclick=async()=>{
+ const button=$('colabConnect'),url=$('colabUrl').value.trim().replace(/\/+$/,''),token=$('colabToken').value.trim();
+ if(url&&!/^https:\/\/[a-z0-9.-]+(?::\d+)?$/i.test(url)){ $('fine').textContent=LANG==='de'?'Bitte eine gültige HTTPS-Colab-URL einfügen.':'Enter a valid HTTPS Colab URL.';return }
+ if(Boolean(url)!==Boolean(token)){ $('fine').textContent=LANG==='de'?'URL und Zugriffstoken gemeinsam eintragen.':'Enter both the URL and access token.';return }
+ store.set('myno.colab.url',url);store.set('myno.colab.token',token);button.disabled=true;
+ const old=button.textContent;button.textContent=LANG==='de'?'Verbinde …':'Connecting …';
+ try{await refreshOllamaModels();if(url&&!installedModels.length)throw new Error(LANG==='de'?'Colab ist nicht erreichbar. Prüfe, ob das Notebook noch läuft.':'Colab is not reachable. Check whether the notebook is still running.');$('fine').textContent=url?(LANG==='de'?'Colab verbunden. Modell: ':'Connected to Colab. Model: ')+installedModels[0]:(LANG==='de'?'Zur lokalen Ollama-Verbindung gewechselt.':'Switched to local Ollama.')}
+ catch(e){$('fine').textContent=(LANG==='de'?'Verbindung fehlgeschlagen: ':'Connection failed: ')+e.message}
+ finally{button.disabled=false;button.textContent=old}
+};
 const EN={'MYNO-Modus':'MYNO mode','↓　Neueste Version herunterladen':'↓　Download latest version','Neuer Chat':'New chat','Hintergrund ändern':'Change background','Bildstudio':'Image Studio','MYNO Bildstudio':'MYNO Image Studio','Erstelle ein neues Bild oder bearbeite ein eigenes Bild mit lokaler Stable Diffusion.':'Create a new image or edit one locally with Stable Diffusion.','Was soll auf dem Bild zu sehen sein?':'What should the image show?','Zum Beispiel: Ein leuchtender blauer Orb in einem dunklen Sternenhimmel, digitales Artwork':'Example: a glowing blue orb in a dark star field, digital artwork','Was soll vermieden werden? (optional)':'What should be avoided? (optional)','Unscharf, Text, Wasserzeichen …':'Blurry, text, watermark …','ComfyUI-Modell':'ComfyUI model','Modell suchen …':'Loading models …','Modelle neu laden':'Refresh models','Format':'Size','Qualitätsschritte':'Quality steps','4 · schneller':'4 · faster','6 · Standard':'6 · standard','8 · mehr Details':'8 · more detail','Eigenes Bild als Vorlage (optional)':'Use your own image as a starting point (optional)','Bild auswählen':'Choose image','Entfernen':'Remove','Änderungsstärke:':'Edit strength:','Dein erzeugtes Bild erscheint hier.':'Your generated image will appear here.','Suche den lokalen Bildgenerator …':'Looking for the local image generator …','Verbunden · lokales Modell bereit':'Connected · local model ready','Lokaler Stable-Diffusion-Dienst fehlt oder läuft nicht.':'The local Stable Diffusion service is missing or stopped.','Prüfe Stable-Diffusion-Verbindung …':'Checking Stable Diffusion connection …','Vorlage geladen · MYNO bearbeitet das Bild mit Stable Diffusion.':'Image loaded · MYNO will edit it with Stable Diffusion.','Das Bild konnte nicht geöffnet werden.':'Could not open that image.','Schreib zuerst, was auf dem Bild zu sehen sein soll.':'Describe the image first.','Erstelle …':'Generating …','Stable Diffusion erstellt dein Bild lokal …':'Stable Diffusion is creating your image locally …','Fertig · das Bild wurde auf diesem PC erstellt.':'Done · the image was created on this PC.','Bildgenerator nicht erreichbar: ':'Image generator unavailable: ','Bild erstellen':'Generate image','Bild speichern':'Save image','Schließen':'Close','Letzte':'Recent','Dein Name':'Your name','Klicken zum Ändern':'Click to change','MYNO AI kann Fehler machen. Prüfe wichtige Infos.':'MYNO AI can make mistakes. Check important info.','Beenden':'End','Bereit':'Ready','Wähle ein Motiv, eine Farbe oder dein eigenes Bild.':'Pick a theme, a color or your own image.','Eigene Farbe':'Custom color','Eigenes Bild':'Own image','Bild hochladen…':'Upload image…','Abdunkeln':'Darken','KI-Quelle':'AI source','Automatisch':'Automatic','Ollama-Modell':'Ollama model','Roblox Studio verbinden':'Connect Roblox Studio','Zurücksetzen':'Reset','Fertig':'Done','Namen ändern':'Change name','Seitenleiste':'Sidebar','Hintergrund':'Background','Wie kann ich dir heute helfen?':'How can I help you today?','Bild hinzufügen':'Add image','Sprachchat':'Voice chat','MYNO dunkel':'MYNO Dark','Modelle laden':'Load models','Nach Updates suchen':'Check for updates','Sprache in Text diktieren':'Dictate speech to text','Senden':'Send','Stimme':'Voice','Tempo':'Speed','…or tippe hier deine Frage':'…or type your question here'};
 const orig=new WeakMap(),LBLS={de:{idle:'Bereit',listening:'Ich höre zu …',thinking:'Ich denke nach …',speaking:'MYNO AI spricht …'},en:{idle:'Ready',listening:'Listening …',thinking:'Thinking …',speaking:'MYNO AI is speaking …'}};
 function applyI18n(){
@@ -762,7 +779,7 @@ $('lang').onchange=e=>setLang(e.target.value,true);
 $('reloadProfiles').onclick=()=>{refreshOllamaModels();refreshLocalProfiles()};
 $('trainModel').onclick=async()=>{try{await fetch('/models/train-dialog',{method:'POST'})}finally{await refreshLocalProfiles()}};
 $('frimg').src=document.querySelector('#welcome .hero img').src;
-applyBg();show();setLang(LANG,false);refreshOllamaModels();refreshLocalProfiles();if(firstRun)$('fr').classList.add('on');
+applyBg();show();setLang(LANG,false);if(ollamaCfg().remote)refreshOllamaModels();else fetch('/ollama/start',{method:'POST'}).then(refreshOllamaModels).catch(()=>refreshOllamaModels());refreshLocalProfiles();if(firstRun)$('fr').classList.add('on');
 if(innerWidth<=760)$('side').classList.add('hide');
 </script>
 <script type="module">
