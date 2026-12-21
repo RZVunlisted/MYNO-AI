@@ -627,7 +627,7 @@ function profileBackend(p){
  return (p.mode==='code'&&code)||((installedModels.includes(legacy)&&legacy)||installedModels[0]||'');
 }
 function renderModelControls(){
- $('trainControls').style.display=OWNER_PREVIEW?'flex':'none';
+ $('trainControls').style.display='none';
  $('baseFallbackControl').style.display=OWNER_PREVIEW?'flex':'none';
  $('baseFallback').checked=store.get('myno.baseFallback')!=='false';
  $('baseFallback').onchange=()=>store.set('myno.baseFallback',String($('baseFallback').checked));
