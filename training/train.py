@@ -69,10 +69,13 @@ def main():
     torch.manual_seed(42)
     torch.set_num_threads(min(8, torch.get_num_threads()))
     records = []
+    examples = {}
     for path in a.data:
         for line in Path(path).read_text(encoding="utf-8-sig").splitlines():
             if line.strip():
                 item = json.loads(line)
+                examples[item["prompt"].strip().casefold()] = {
+                    "prompt": item["prompt"], "response": item["response"]}
                 records.append([BEGIN] + list(("User: " + item["prompt"] +
                     "\nAssistant: " + item["response"] + "\n").encode("utf-8")) + [END])
     if not records:
@@ -104,10 +107,18 @@ def main():
             print(f"{step + 1}/{a.steps} loss={loss.item():.4f}", flush=True)
     prefix = Path(a.output)
     prefix.parent.mkdir(parents=True, exist_ok=True)
+    example_path = Path(str(prefix) + ".examples.jsonl")
+    if checkpoint and example_path.exists():
+        for line in example_path.read_text(encoding="utf-8-sig").splitlines():
+            if line.strip():
+                item = json.loads(line)
+                examples.setdefault(item["prompt"].strip().casefold(), item)
     state = {k: v.detach().cpu() for k, v in model.state_dict().items()}
     torch.save(dict(config=config, state=state), str(prefix) + ".pt")
     exported = dict(config=config, weights={k: v.reshape(-1).tolist() for k, v in state.items()})
     Path(str(prefix) + ".json").write_text(json.dumps(exported, separators=(",", ":")), encoding="utf-8")
+    example_path.write_text("".join(json.dumps(item, ensure_ascii=False) + "\n"
+                                    for item in examples.values()), encoding="utf-8")
 
 
 if __name__ == "__main__":

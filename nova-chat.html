@@ -160,6 +160,7 @@ body.snowy #snow{display:block;position:fixed;inset:0;width:100%;height:100%;z-i
   <div class="ctl"><label for="effortSetting">Aufwand / Effort</label><select id="effortSetting" class="btn" style="color:var(--tx)"></select></div>
   <div class="ctl" style="display:block"><h3>MYNO Models</h3><p id="modelHelp"></p><div id="modelMappings"></div><button class="btn" id="reloadProfiles" type="button">↻ Models</button></div>
   <div class="ctl" id="trainControls" style="display:none"><button class="btn" id="trainModel" type="button">Modell erstellen / weitertrainieren</button></div>
+  <div class="ctl" id="baseFallbackControl" style="display:none"><label for="baseFallback">Lokales Basismodell bei unbekannten Fragen</label><input id="baseFallback" type="checkbox" checked></div>
   <div class="ctl" hidden><label>KI-Quelle</label><select id="src" class="btn" style="color:var(--tx)"><option value="auto">Automatisch</option><option value="claude">Claude</option><option value="ollama">Ollama (lokal)</option></select></div>
   <div class="ctl" hidden><label>Ollama-Modell</label><div style="display:flex;gap:8px;flex:1;min-width:0"><input id="omodel" list="omodel-list" class="btn" style="flex:1;min-width:120px;color:var(--tx)" placeholder="automatisch"><datalist id="omodel-list"></datalist><button class="btn" type="button" id="omrefresh">Modelle laden</button></div></div>
  
@@ -299,18 +300,22 @@ function renderList(){
  });
 }
 $('chatSearch').oninput=renderList;
-function bubble(role,text,imgs,sources){
+function addModelSource(b,source){
+ if(!source)return;
+ const label=document.createElement('small');label.style.cssText='display:block;opacity:.7;margin-top:8px;font-size:11px';label.textContent=source;b.parentElement.appendChild(label);
+}
+function bubble(role,text,imgs,sources,modelSource){
  const m=document.createElement('div');m.className='m '+(role==='user'?'u':'a');
  const b=document.createElement('div');b.className='b';
  if(role==='user'){b.textContent=text;(imgs||[]).forEach(s=>{const i=document.createElement('img');i.src=s;i.style.cssText='display:block;max-width:220px;max-height:180px;border-radius:12px;margin-bottom:8px';b.prepend(i)})}else{const i=document.createElement('img');i.className='ico';i.src=BRAIN;m.appendChild(i);b.innerHTML=md(text)}
- m.appendChild(b);if(role!=='user')addHtmlDownload(text,b);addSourceLinks(m,sources);$('msgs').appendChild(m);return b;
+ m.appendChild(b);if(role!=='user')addHtmlDownload(text,b);addSourceLinks(m,sources);$('msgs').appendChild(m);addModelSource(b,modelSource);return b;
 }
 function show(){
  const has=cur&&cur.msgs.length;
  $('welcome').style.display=has?'none':'flex';$('msgs').style.display=has?'block':'none';
  $('chips').style.display=has?'none':'flex';
  $('msgs').innerHTML='';
- if(has)cur.msgs.forEach(m=>bubble(m.role,m.content,m.imgs,m.sources));
+ if(has)cur.msgs.forEach(m=>bubble(m.role,m.content,m.imgs,m.sources,m.modelSource));
  renderList();scrollEnd();
 }
 const scrollEnd=()=>{const s=$('scroll');s.scrollTop=s.scrollHeight};
@@ -370,14 +375,14 @@ async function go(){
   
   if(sendImgs.length){let ok=false;try{ok=(await ai.limits()).images}catch(e){}if(!ok)throw new Error('Bilder werden hier nicht unterstützt.');opts.images=sendImgs.map(p=>p.blob)}
   const r=await ai(input,opts);
-  out=r.text;b.innerHTML=md(out);
+  out=r.text;b.innerHTML=md(out);addModelSource(b,r.source);var modelSource=r.source;
  }catch(e){
   if(e&&e.text)out=e.text;
   if(!out){out=ctrl.signal.aborted?'(abgebrochen)':(e&&e.code==='rate_limited'?'Gerade zu viele Anfragen – bitte versuche es gleich noch einmal.':'Das hat leider nicht geklappt: '+((e&&e.message)||'bitte versuche es erneut.'));}
   b.innerHTML=md(out);
  }
  addHtmlDownload(out,b);
- addSourceLinks(b.parentElement,webSources);cur.msgs.push({role:'assistant',content:out,sources:webSources});persist();
+ addSourceLinks(b.parentElement,webSources);cur.msgs.push({role:'assistant',content:out,sources:webSources,modelSource});persist();
  busy=false;ctrl=null;$('send').innerHTML=UP;upd();scrollEnd();
 }
 try{if(typeof claude!=='undefined')claude.use('sample').then(f=>{sampleFn=f}).catch(()=>{})}catch(e){}
@@ -542,17 +547,17 @@ async function turn(txt){
  const input=cur.msgs.slice(-12).map(m=>({role:m.role,content:m.content}));
  while(input.length&&input[0].role!=='user')input.shift();
  input[input.length-1].content='[Systemanweisung: '+SYS+' '+effortInstruction()+' '+(await dateContextText())+' '+VSYS+']\n\n'+input[input.length-1].content;
- let out='',done=0,timedOut=false,webSources=[];const request=new AbortController();vAbort=request;const deadline=setTimeout(()=>{timedOut=true;request.abort()},90000);
+ let out='',done=0,timedOut=false,webSources=[],modelSource;const request=new AbortController();vAbort=request;const deadline=setTimeout(()=>{timedOut=true;request.abort()},90000);
  const feed=(full,fin)=>{
   const rest=full.slice(done);
   if(fin){say(rest);done=full.length;return}
   const i=Math.max(rest.lastIndexOf('. '),rest.lastIndexOf('! '),rest.lastIndexOf('? '),rest.lastIndexOf('\n'));
   if(i>8){say(rest.slice(0,i+1));done+=i+1}};
- try{webSources=await lookupWeb(txt,request.signal);if(needsWebSearch(txt))input[input.length-1].content+=webContext(webSources,true);const r=await ai(input,{cache:false,signal:request.signal,onText:({text})=>{out=text;feed(text,false)}});out=r.text}
+ try{webSources=await lookupWeb(txt,request.signal);if(needsWebSearch(txt))input[input.length-1].content+=webContext(webSources,true);const r=await ai(input,{cache:false,signal:request.signal,onText:({text})=>{out=text;feed(text,false)}});out=r.text;modelSource=r.source}
  catch(e){if(e&&e.name==='AbortError'&&!timedOut)return;if(e&&e.text)out=e.text;if(!out)out=timedOut?'Die Antwort hat zu lange gedauert. Versuch es bitte noch einmal.':'Das hat leider nicht geklappt.'}
  finally{clearTimeout(deadline);if(vAbort===request)vAbort=null}
  feed(out,true);streamDone=true;
- cur.msgs.push({role:'assistant',content:out,sources:webSources});persist();pump()}
+ cur.msgs.push({role:'assistant',content:out,sources:webSources,modelSource});persist();pump()}
 $('vc').onclick=()=>{
  if(!('speechSynthesis' in window)){return}
  vOn=true;vBusy=false;speaking=false;streamDone=true;blocked=false;micMuted=false;listenRetry=350;sq=[];sr=null;updateMuteButton();
@@ -623,6 +628,10 @@ function profileBackend(p){
 }
 function renderModelControls(){
  $('trainControls').style.display=OWNER_PREVIEW?'flex':'none';
+ $('baseFallbackControl').style.display=OWNER_PREVIEW?'flex':'none';
+ $('baseFallback').checked=store.get('myno.baseFallback')!=='false';
+ $('baseFallback').onchange=()=>store.set('myno.baseFallback',String($('baseFallback').checked));
+ document.querySelector('label[for="baseFallback"]').textContent=LANG==='de'?'Lokales Basismodell bei unbekannten Fragen':'Use local base model for unknown questions';
  $('trainModel').textContent=LANG==='de'?'Modell erstellen / weitertrainieren':'Create / continue training a model';
  const picker=$('profilePicker'),active=activeProfile();picker.replaceChildren();
  for(const p of profileList()){const o=document.createElement('option');o.value=p.id;o.textContent=profileName(p);picker.appendChild(o)}
@@ -657,14 +666,24 @@ async function refreshOllamaModels(){
  finally{b.disabled=false;b.textContent=old;renderModelControls()}
 }
 async function ollamaSample(input,opts){
- opts=opts||{};const c=ollamaCfg();
+ opts=opts||{};const c=opts.modelOverride?{...ollamaCfg(),model:opts.modelOverride}:ollamaCfg();
  if(c.model.startsWith('myno-local:')){
   const last=[...input].reverse().find(m=>m.role==='user')?.content||'';
   const prompt=last.startsWith('[Systemanweisung:')?last.slice(last.indexOf('\n\n')+2):last;
   const limit=[48,96,160,256,512][EFFORTS.indexOf(effortValue())];
   const r=await fetch('/models/local/chat',{method:'POST',signal:opts.signal,headers:{'Content-Type':'application/json'},body:JSON.stringify({model:c.model.split(':')[1],prompt,limit})});
   if(!r.ok)throw new Error(LANG==='de'?'Das lokale MYNO-Modell konnte nicht geladen werden.':'The local MYNO model could not be loaded.');
-  const result=await r.json();if(opts.onText)opts.onText({text:result.text});return{text:result.text};
+  const result=await r.json();
+  if(result.needsBase){
+   const base=installedModels.includes(store.get('nova.omodel'))?store.get('nova.omodel'):installedModels[0];
+   if(store.get('myno.baseFallback')!=='false'&&base){
+    const answer=await ollamaSample(input,{...opts,modelOverride:base});
+    return {...answer,source:(LANG==='de'?'Lokales Basismodell: ':'Local base model: ')+base};
+   }
+   const text=LANG==='de'?'Dazu habe ich noch kein passendes Beispiel. Aktiviere bei Bedarf ein lokales Basismodell in den Einstellungen.':'I do not have a matching example yet. You can enable a local base model in settings.';
+   if(opts.onText)opts.onText({text});return{text,source:LANG==='de'?'MYNO · kein passendes Beispiel':'MYNO · no matching example'};
+  }
+  if(opts.onText)opts.onText({text:result.text});return{text:result.text,source:LANG==='de'?'MYNO · lokale Beispielantwort':'MYNO · local example answer'};
  }
  if(!c.model)throw new Error(LANG==='de'?'Für dieses Profil ist kein Modell verfügbar. Öffne Einstellungen → MYNO Models und lade die Modelle neu.':'No model is available for this profile. Open Settings → MYNO Models and refresh the models.');
  const msgs=input.map(m=>({role:m.role,content:m.content}));

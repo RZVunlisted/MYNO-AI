@@ -4,6 +4,8 @@ The Windows app has a model picker, response budget and separate Normal and Code
 
 The owner-preview build adds MYNO 1.9 and Code 1.6 and the model-training dialog. These small decoders start with random weights and train on JSONL examples. They are experimental, have very limited general knowledge and are likely to memorize the bundled examples. They are not comparable to large pretrained assistants. The code model uses a wider network and includes code examples.
 
+The chat currently answers matching questions from the local example file. For other questions it can use an installed Ollama model, with the model name shown below the answer. This fallback can be disabled in settings. The tiny decoder's generated text is withheld because it is not reliable for general conversation.
+
 ## Local training
 
 Install Python 3.12 and PyTorch in a Python environment. In Settings → MYNO Models, open the training dialog and select the environment's Python executable and a JSONL file. Each line contains a prompt and response:
@@ -21,7 +23,8 @@ python training/train.py --data training/data/general.jsonl --output "$env:LOCAL
 python training/train.py --data training/data/code.jsonl training/data/general.jsonl --output "$env:LOCALAPPDATA\MYNO\models\1.6" --width 96 --heads 4 --steps 1400
 ```
 
-Use `--resume path/to/checkpoint.pt` to continue training. The JSON export is used for inference by the app. Keep the matching .pt file for future training.
+Use `--resume path/to/checkpoint.pt` to continue training. Keep the matching .pt file for future training. The JSON export preserves the decoder weights for future inference experiments.
+The trainer also saves a matching `.examples.jsonl` file for local example lookup.
 
 ## Preview build
 

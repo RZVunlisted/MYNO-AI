@@ -42,7 +42,6 @@ internal sealed class NovaWindow : Form
     private static bool OwnerPreview => Assembly.GetExecutingAssembly().GetCustomAttributes<AssemblyMetadataAttribute>()
         .Any(a => a.Key == "MynoOwnerPreview" && a.Value == "true");
     private static string ModelFolder => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MYNO", "models");
-    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, (DateTime Modified, MynoTinyModel Model)> localModels = new();
     private readonly CancellationTokenSource serverStop = new();
     private TcpListener? contentServer;
     private string workspaceRoot = string.Empty;
@@ -292,14 +291,12 @@ internal sealed class NovaWindow : Form
                         !(id != null && System.Text.RegularExpressions.Regex.IsMatch(id, "^custom-(normal|code)-[A-Za-z0-9][A-Za-z0-9_-]{0,30}$")))
                         throw new ArgumentException("Unknown MYNO model.");
                     var path = Path.Combine(ModelFolder, id + ".json");
-                    var modified = File.GetLastWriteTimeUtc(path);
-                    var entry = localModels.AddOrUpdate(path,
-                        _ => (modified, MynoTinyModel.Load(path)),
-                        (_, old) => old.Modified == modified ? old : (modified, MynoTinyModel.Load(path)));
+                    if (!File.Exists(path)) throw new FileNotFoundException("MYNO model not found.");
                     var prompt = request.RootElement.GetProperty("prompt").GetString() ?? "";
-                    var limit = request.RootElement.GetProperty("limit").GetInt32();
-                    var answer = await Task.Run(() => entry.Model.Generate(prompt, limit, token), token);
-                    await WriteHttpResponseAsync(stream, 200, "application/json; charset=utf-8", JsonSerializer.SerializeToUtf8Bytes(new { text = answer }), token);
+                    bool normalMode = id == "1.9" || id!.StartsWith("custom-normal-");
+                    var answer = MynoExampleResponder.Find(path, prompt, normalMode);
+                    await WriteHttpResponseAsync(stream, 200, "application/json; charset=utf-8",
+                        JsonSerializer.SerializeToUtf8Bytes(new { text = answer, needsBase = answer is null }), token);
                     return;
                 }
                 if (requestPath == "/models/train-dialog" && method == "POST" && OwnerPreview)
