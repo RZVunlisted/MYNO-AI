@@ -158,7 +158,7 @@ body.snowy #snow{display:block;position:fixed;inset:0;width:100%;height:100%;z-i
  <div class="ctl"><label>Language / Sprache</label><select id="lang" class="btn" style="color:var(--tx)"></select></div>
   <div class="ctl"><label for="mynoMode">MYNO-Modus</label><select id="mynoMode" class="btn" style="color:var(--tx)"><option value="normal">Normal MYNO</option><option value="code">MYNO Code</option></select></div>
   <div class="ctl"><label for="effortSetting">Aufwand / Effort</label><select id="effortSetting" class="btn" style="color:var(--tx)"></select></div>
-  <div class="ctl" style="display:block"><h3>MYNO Models</h3><p id="modelHelp"></p><div id="modelMappings"></div><button class="btn" id="reloadProfiles" type="button">↻ Models</button></div>
+  <div class="ctl" hidden style="display:none"><h3>MYNO Models</h3><p id="modelHelp"></p><div id="modelMappings"></div><button class="btn" id="reloadProfiles" type="button">↻ Models</button></div>
   <div class="ctl" id="trainControls" style="display:none"><button class="btn" id="trainModel" type="button">Modell erstellen / weitertrainieren</button></div>
   <div class="ctl" id="baseFallbackControl" style="display:none"><label for="baseFallback">Lokales Basismodell bei unbekannten Fragen</label><input id="baseFallback" type="checkbox" checked></div>
   <div class="ctl" hidden><label>KI-Quelle</label><select id="src" class="btn" style="color:var(--tx)"><option value="auto">Automatisch</option><option value="claude">Claude</option><option value="ollama">Ollama (lokal)</option></select></div>
@@ -791,7 +791,7 @@ document.body.classList.add('holiday');
 .myno-trigger{display:flex;align-items:center;gap:8px;color:#dcecff;background:rgba(22,39,59,.82);border:1px solid rgba(112,164,244,.28);border-radius:11px;cursor:pointer;font:inherit}
 .myno-menu-wrap .myno-trigger{width:100%;padding:10px 12px;justify-content:space-between;font-weight:650}
 .myno-trigger:hover,.myno-option:hover{background:#263b57;border-color:#65baff}
-.myno-picker-wrap{margin-left:auto;margin-right:10px}
+.myno-picker-wrap{margin-left:auto;margin-right:10px;display:flex;align-items:center;gap:6px}
 .myno-picker-wrap .myno-trigger{padding:7px 10px;font-size:13px;white-space:nowrap}
 .myno-pop{position:absolute;z-index:20;background:#182332;color:#e3edff;border:1px solid #354c6c;border-radius:15px;box-shadow:0 12px 36px #0008;padding:8px;min-width:220px}
 .myno-pop[hidden]{display:none}
@@ -815,7 +815,7 @@ document.body.classList.add('holiday');
  side.prepend(mode);
  const box=$('box'), picker=document.createElement('div');
  picker.className='myno-picker-wrap';
- picker.innerHTML='<button class="myno-trigger" id="modelButton" aria-expanded="false"></button><div class="myno-pop" id="modelMenu" hidden><div id="modelOptions" role="menu"></div><div class="myno-effort"><strong id="effortLabel"></strong><input id="effortRange" type="range" min="0" max="4" step="1"></div></div>';
+ picker.innerHTML='<button class="myno-trigger" id="modelButton" aria-expanded="false"></button><button class="myno-trigger" id="effortButton" aria-expanded="false"></button><div class="myno-pop" id="modelMenu" hidden><div id="modelOptions" role="menu"></div></div><div class="myno-pop" id="effortMenu" hidden><div class="myno-effort"><strong id="effortLabel"></strong><input id="effortRange" type="range" min="0" max="4" step="1"></div></div>';
  box.querySelector('.row').insertBefore(picker,$('send'));
  $('profilePicker').parentElement.style.display='none';
  const update=$('update');
@@ -824,10 +824,11 @@ document.body.classList.add('holiday');
  update.innerHTML='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 7v5h-5M4 17v-5h5"/><path d="M5.5 9A7.5 7.5 0 0 1 19 8l1 4M4 12l1 4a7.5 7.5 0 0 0 13.5-1"/></svg>';
  $('me').append(update);
  updateRow.style.display='none';
- function close(){for(const [b,m] of [[$('modeButton'),$('modeMenu')],[$('modelButton'),$('modelMenu')]]){m.hidden=true;b.setAttribute('aria-expanded','false')}}
+ function close(){for(const [b,m] of [[$('modeButton'),$('modeMenu')],[$('modelButton'),$('modelMenu')],[$('effortButton'),$('effortMenu')]]){m.hidden=true;b.setAttribute('aria-expanded','false')}}
  function toggle(b,m){const show=m.hidden;close();m.hidden=!show;b.setAttribute('aria-expanded',String(show))}
  $('modeButton').onclick=()=>toggle($('modeButton'),$('modeMenu'));
  $('modelButton').onclick=()=>toggle($('modelButton'),$('modelMenu'));
+ $('effortButton').onclick=()=>toggle($('effortButton'),$('effortMenu'));
  document.addEventListener('click',e=>{if(!mode.contains(e.target)&&!picker.contains(e.target))close()});
  document.addEventListener('keydown',e=>{if(e.key==='Escape')close()});
  function option(label,detail,selected,action){
@@ -842,7 +843,10 @@ document.body.classList.add('holiday');
   for(const [id,name,desc] of [['normal','MYNO AI',de()?'Schreiben, Lernen und Alltag':'Writing, learning and everyday help'],['code','MYNO CODE',de()?'Programmieren und Projekte':'Programming and projects']]){
    mm.append(option(name,desc,current===id,()=>{$('mynoMode').value=id;$('mynoMode').onchange()}));
   }
-  $('modelButton').textContent=profileName(active)+' · '+(de()?effort.de:effort.en)+' ▾';
+  $('modelButton').textContent=(current==='code'?'MYNO Code ':'MYNO ')+(active.custom?active.id.replace(/^custom-(normal|code)-/,''):active.id)+' ▾';
+  $('effortButton').textContent=(de()?effort.de:effort.en)+' ▾';
+  $('modelButton').title=de()?'Modell auswählen':'Select model';
+  $('effortButton').title=de()?'Aufwand auswählen':'Select effort';
   const opts=$('modelOptions');opts.replaceChildren();
   for(const p of profileList().filter(p=>p.mode===current)){
    opts.append(option(profileName(p),null,p.id===active.id,()=>{$('profilePicker').value=p.id;$('profilePicker').onchange()}));
