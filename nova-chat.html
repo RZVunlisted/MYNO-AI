@@ -131,6 +131,10 @@ body.snowy #snow{display:block;position:fixed;inset:0;width:100%;height:100%;z-i
    <div id="msgs"></div>
   </div>
   <div id="dock">
+   <div class="update-actions" style="align-items:center;gap:8px;flex-wrap:wrap">
+    <select id="profilePicker" class="btn" aria-label="MYNO model"></select>
+    <select id="effortPicker" class="btn" aria-label="Response effort"></select>
+   </div>
     <div class="update-actions"><button id="update" class="chip update-btn" type="button" title="Nach Updates suchen">↻　Update</button><a id="downloadLatest" class="chip update-btn" href="#" role="button">↓　Neueste Version herunterladen</a></div>
    <div id="box">
     <div id="pv"></div>
@@ -153,6 +157,9 @@ body.snowy #snow{display:block;position:fixed;inset:0;width:100%;height:100%;z-i
  <div class="ctl"><label>Abdunkeln</label><input type="range" id="dim" min="0" max="80" value="25"></div>
  <div class="ctl"><label>Language / Sprache</label><select id="lang" class="btn" style="color:var(--tx)"></select></div>
   <div class="ctl"><label for="mynoMode">MYNO-Modus</label><select id="mynoMode" class="btn" style="color:var(--tx)"><option value="normal">Normal MYNO</option><option value="code">MYNO Code</option></select></div>
+  <div class="ctl"><label for="effortSetting">Aufwand / Effort</label><select id="effortSetting" class="btn" style="color:var(--tx)"></select></div>
+  <div class="ctl" style="display:block"><h3>MYNO Models</h3><p id="modelHelp"></p><div id="modelMappings"></div><button class="btn" id="reloadProfiles" type="button">↻ Models</button></div>
+  <div class="ctl" id="trainControls" style="display:none"><button class="btn" id="trainModel" type="button">Modell erstellen / weitertrainieren</button></div>
   <div class="ctl" hidden><label>KI-Quelle</label><select id="src" class="btn" style="color:var(--tx)"><option value="auto">Automatisch</option><option value="claude">Claude</option><option value="ollama">Ollama (lokal)</option></select></div>
   <div class="ctl" hidden><label>Ollama-Modell</label><div style="display:flex;gap:8px;flex:1;min-width:0"><input id="omodel" list="omodel-list" class="btn" style="flex:1;min-width:120px;color:var(--tx)" placeholder="automatisch"><datalist id="omodel-list"></datalist><button class="btn" type="button" id="omrefresh">Modelle laden</button></div></div>
  
@@ -316,7 +323,7 @@ var uname=store.get('nova.name')||'';function greet(){const de=LANG==='de';$('hi
  const b=document.createElement('button');b.className='chip';b.textContent=n;b.onclick=()=>{$('in').value=p;$('in').focus();upd();if(!p.endsWith(': '))go()};$('chips').appendChild(b)});
 
 /* Senden */
- let SYS='';const modeSelect=$('mynoMode');modeSelect.value=store.get('myno.mode')==='code'?'code':'normal';modeSelect.onchange=()=>{store.set('myno.mode',modeSelect.value);setLang(LANG,false);$('fine').textContent=LANG==='de'?(modeSelect.value==='code'?'Code-Modus aktiviert.':'Normal-Modus aktiviert.'):(modeSelect.value==='code'?'Code mode enabled.':'Normal mode enabled.')};
+ let SYS='';const modeSelect=$('mynoMode');modeSelect.value=store.get('myno.mode')==='code'?'code':'normal';modeSelect.onchange=()=>{store.set('myno.mode',modeSelect.value);renderModelControls();setLang(LANG,false);$('fine').textContent=LANG==='de'?(modeSelect.value==='code'?'Code-Modus aktiviert.':'Normal-Modus aktiviert.'):(modeSelect.value==='code'?'Code mode enabled.':'Normal mode enabled.')};
 function upd(){const i=$('in');i.style.height='auto';i.style.height=Math.min(i.scrollHeight,200)+'px';$('send').disabled=!busy&&!i.value.trim()&&!pend.length}
 $('in').oninput=upd;
 const DICT_TEXT={en:{title:'Dictate speech to text',stop:'Stop dictation',listen:'Listening — speak now. Tap the microphone again to stop.',done:'Text inserted. Review it, then press Send.',none:'No speech recognized. Tap the microphone and try again.',blocked:'Microphone access was denied. Allow microphone access for MYNO AI.',service:'Speech recognition service is not available.',mic:'No microphone was found.',network:'Speech recognition may need an internet connection.',unavailable:'Speech recognition is not available in this app.',voice:'Close voice chat before using dictation.',busy:'Wait until MYNO AI finishes responding.',failed:'Speech input failed: '},de:{title:'Sprache in Text diktieren',stop:'Diktat stoppen',listen:'Hört zu — sprich jetzt. Tippe erneut zum Stoppen.',done:'Text eingefügt. Prüfe ihn und tippe dann auf Senden.',none:'Keine Sprache erkannt. Tippe erneut auf das Mikrofon.',blocked:'Mikrofonzugriff verweigert. Erlaube MYNO AI den Mikrofonzugriff.',service:'Der Spracherkennungsdienst ist nicht verfügbar.',mic:'Kein Mikrofon gefunden.',network:'Die Spracherkennung benötigt möglicherweise Internet.',unavailable:'Spracheingabe ist in dieser App nicht verfügbar.',voice:'Beende zuerst den Sprachchat.',busy:'Warte, bis MYNO AI fertig geantwortet hat.',failed:'Spracheingabe fehlgeschlagen: '}};
@@ -354,7 +361,7 @@ async function go(){
  const b=bubble('assistant','');b.innerHTML='<span class="dots"><span></span><span></span><span></span></span>';scrollEnd();renderList();
  const input=cur.msgs.slice(-20).map(m=>({role:m.role,content:m.content}));
  let promptIndex=-1;for(let i=input.length-1;i>=0;i--)if(input[i].role==='user'){promptIndex=i;break}
- if(promptIndex>=0)input[promptIndex].content='[Systemanweisung: '+SYS+' '+(await dateContextText())+(rbx.on?' Du hast Werkzeuge für Roblox Studio: hole zuerst die Studio-ID mit roblox_list_studios. Frage vor jeder Änderung am Spiel nach Bestätigung.':'')+']\n\n'+input[promptIndex].content;
+ if(promptIndex>=0)input[promptIndex].content='[Systemanweisung: '+SYS+' '+effortInstruction()+' '+(await dateContextText())+(rbx.on?' Du hast Werkzeuge für Roblox Studio: hole zuerst die Studio-ID mit roblox_list_studios. Frage vor jeder Änderung am Spiel nach Bestätigung.':'')+']\n\n'+input[promptIndex].content;
  ctrl=new AbortController();let out='',webSources=[];
  try{
   webSources=await lookupWeb(txt,ctrl.signal);if(needsWebSearch(txt))input[input.length-1].content+=webContext(webSources,true);
@@ -534,7 +541,7 @@ async function turn(txt){
  cur.msgs.push({role:'user',content:txt});
  const input=cur.msgs.slice(-12).map(m=>({role:m.role,content:m.content}));
  while(input.length&&input[0].role!=='user')input.shift();
- input[input.length-1].content='[Systemanweisung: '+SYS+' '+(await dateContextText())+' '+VSYS+']\n\n'+input[input.length-1].content;
+ input[input.length-1].content='[Systemanweisung: '+SYS+' '+effortInstruction()+' '+(await dateContextText())+' '+VSYS+']\n\n'+input[input.length-1].content;
  let out='',done=0,timedOut=false,webSources=[];const request=new AbortController();vAbort=request;const deadline=setTimeout(()=>{timedOut=true;request.abort()},90000);
  const feed=(full,fin)=>{
   const rest=full.slice(done);
@@ -573,23 +580,100 @@ async function getAI(){
  if(!sampleFn&&typeof claude!=='undefined'){try{sampleFn=await claude.use('sample')}catch(e){sampleFn=null}}
  if(sampleFn)return sampleFn;
  return((src==='auto'||src==='claude')&&typeof claude==='undefined')?ollamaSample:null}
-function ollamaCfg(){return{url:'http://127.0.0.1:11434',model:store.get('nova.omodel')||''}}
+const OWNER_PREVIEW=/*MYNO_OWNER_PREVIEW*/false;
+const MYNO_PROFILES=[
+ {id:'1.1',mode:'normal',premium:false},{id:'1.2',mode:'normal',premium:false},
+ {id:'1.5',mode:'code',premium:false},{id:'1.9',mode:'normal',premium:true},
+ {id:'1.6',mode:'code',premium:true}
+];
+const EFFORTS=[
+ {id:'low',de:'Niedrig',en:'Low',tokens:256},
+ {id:'standard',de:'Mittel',en:'Medium',tokens:768},
+ {id:'high',de:'Hoch',en:'High',tokens:1536},
+ {id:'extra',de:'Extrem hoch',en:'Extra high',tokens:3072},
+ {id:'max',de:'Maximal',en:'Maximum',tokens:6144}
+];
+let installedModels=[],localProfiles=[];
+function profileList(){
+ const built=MYNO_PROFILES.filter(p=>!p.premium||OWNER_PREVIEW);
+ const custom=OWNER_PREVIEW?localProfiles.filter(id=>/^custom-(normal|code)-[A-Za-z0-9][A-Za-z0-9_-]{0,30}$/.test(id)).map(id=>({id,mode:id.startsWith('custom-code-')?'code':'normal',premium:true,custom:true})):[];
+ return [...built,...custom];
+}
+function profileName(p){return 'MYNO '+(p.mode==='code'?'Code ':'')+(p.custom?p.id.replace(/^custom-(normal|code)-/,''):p.id)+(p.premium?' · '+(p.custom?'Lokal':'Premium'):' · '+(LANG==='de'?'Kostenlos':'Free'))}
+function activeProfile(){
+ const mode=store.get('myno.mode')==='code'?'code':'normal';
+ const selected=store.get('myno.profile.'+mode);
+ return profileList().find(p=>p.mode===mode&&p.id===selected)||profileList().find(p=>p.mode===mode);
+}
+function effortValue(){return EFFORTS.find(e=>e.id===store.get('myno.effort'))||EFFORTS[1]}
+function effortInstruction(){
+ const level=effortValue().id;
+ return level==='low'?'Answer briefly and directly.':level==='standard'?'Give a clear, useful answer.':level==='high'?'Check your answer for errors and include important details.':level==='extra'?'Work carefully, check assumptions and cover relevant edge cases.':'Make a thorough effort to verify correctness and address important edge cases.';
+}
+function profileBackend(p){
+ let map={};try{map=JSON.parse(store.get('myno.modelMappings')||'{}')}catch(e){}
+ const chosen=map[p.id];
+ if(chosen==='myno-local')return localProfiles.includes(p.id)?'myno-local:'+p.id:'';
+ if(chosen)return installedModels.includes(chosen)?chosen:'';
+ if(localProfiles.includes(p.id))return 'myno-local:'+p.id;
+ if(p.premium)return '';
+ const legacy=store.get('nova.omodel')||'';
+ const code=installedModels.find(n=>/code|coder|starcoder|deepseek/i.test(n));
+ return (p.mode==='code'&&code)||((installedModels.includes(legacy)&&legacy)||installedModels[0]||'');
+}
+function renderModelControls(){
+ $('trainControls').style.display=OWNER_PREVIEW?'flex':'none';
+ $('trainModel').textContent=LANG==='de'?'Modell erstellen / weitertrainieren':'Create / continue training a model';
+ const picker=$('profilePicker'),active=activeProfile();picker.replaceChildren();
+ for(const p of profileList()){const o=document.createElement('option');o.value=p.id;o.textContent=profileName(p);picker.appendChild(o)}
+ picker.value=active.id;
+ picker.onchange=()=>{const p=profileList().find(x=>x.id===picker.value);if(!p)return;store.set('myno.mode',p.mode);store.set('myno.profile.'+p.mode,p.id);$('mynoMode').value=p.mode;renderModelControls();setLang(LANG,false)};
+ for(const id of ['effortPicker','effortSetting']){
+  const el=$(id);el.replaceChildren();for(const e of EFFORTS){const o=document.createElement('option');o.value=e.id;o.textContent=(LANG==='de'?'Aufwand: ':'Effort: ')+(LANG==='de'?e.de:e.en);el.appendChild(o)}
+  el.value=effortValue().id;el.onchange=()=>{store.set('myno.effort',el.value);renderModelControls()};
+ }
+ $('modelHelp').textContent=LANG==='de'?'Die MYNO-Namen sind Profile. Ordne jedem Profil ein installiertes Modell zu. Ohne Zuordnung wird ein vorhandenes Modell automatisch gewählt.':'MYNO names are profiles. Assign an installed model to each profile. Without an assignment, an installed model is selected automatically.';
+ const container=$('modelMappings');container.replaceChildren();
+ let mappings={};try{mappings=JSON.parse(store.get('myno.modelMappings')||'{}')}catch(e){}
+ for(const p of profileList()){
+  const row=document.createElement('div');row.className='ctl';const label=document.createElement('label');label.textContent=profileName(p);
+  const select=document.createElement('select');select.className='btn';select.style.color='var(--tx)';const auto=document.createElement('option');auto.value='';auto.textContent=LANG==='de'?'Automatisch':'Automatic';select.appendChild(auto);
+  if(localProfiles.includes(p.id)){const o=document.createElement('option');o.value='myno-local';o.textContent=LANG==='de'?'Eigenes MYNO-Modell · experimentell':'Own MYNO model · experimental';select.appendChild(o)}
+  for(const name of installedModels){const o=document.createElement('option');o.value=name;o.textContent=name;select.appendChild(o)}
+  if(mappings[p.id]&&!installedModels.includes(mappings[p.id])){const o=document.createElement('option');o.value=mappings[p.id];o.textContent=mappings[p.id]+' · '+(LANG==='de'?'nicht gefunden':'missing');select.appendChild(o)}
+  select.value=mappings[p.id]||'';select.onchange=()=>{mappings[p.id]=select.value;store.set('myno.modelMappings',JSON.stringify(mappings))};
+  row.append(label,select);container.appendChild(row);
+ }
+}
+async function refreshLocalProfiles(){
+ try{const r=await fetch('/models/local/status',{cache:'no-store'});localProfiles=r.ok?await r.json():[]}catch(e){localProfiles=[]}
+ renderModelControls();
+}
+function ollamaCfg(){return{url:'http://127.0.0.1:11434',model:profileBackend(activeProfile())}}
 async function refreshOllamaModels(){
  const b=$('omrefresh'),list=$('omodel-list'),input=$('omodel');b.disabled=true;const old=b.textContent;b.textContent=LANG==='de'?'Suche …':'Loading …';
- try{const r=await fetch(ollamaCfg().url+'/api/tags');if(!r.ok)throw new Error('HTTP '+r.status);const data=await r.json();const models=(data.models||[]).map(m=>m.name).filter(Boolean);list.innerHTML='';models.forEach(name=>{const o=document.createElement('option');o.value=name;list.appendChild(o)});const saved=store.get('nova.omodel')||'';input.value=models.includes(saved)?saved:(models[0]||'');if(input.value)store.set('nova.omodel',input.value)
- }catch(e){input.value=''}
- finally{b.disabled=false;b.textContent=old}
+ try{const r=await fetch(ollamaCfg().url+'/api/tags');if(!r.ok)throw new Error('HTTP '+r.status);const data=await r.json();const models=(data.models||[]).map(m=>m.name).filter(Boolean);installedModels=models;list.innerHTML='';models.forEach(name=>{const o=document.createElement('option');o.value=name;list.appendChild(o)});const saved=store.get('nova.omodel')||'';input.value=models.includes(saved)?saved:(models[0]||'');if(input.value)store.set('nova.omodel',input.value)
+ }catch(e){input.value='';installedModels=[]}
+ finally{b.disabled=false;b.textContent=old;renderModelControls()}
 }
 async function ollamaSample(input,opts){
  opts=opts||{};const c=ollamaCfg();
- if(!c.model)throw new Error(LANG==='de'?'Ollama ist bereit, aber es ist kein Chatmodell installiert.':'Ollama is ready, but no chat model is installed.');
+ if(c.model.startsWith('myno-local:')){
+  const last=[...input].reverse().find(m=>m.role==='user')?.content||'';
+  const prompt=last.startsWith('[Systemanweisung:')?last.slice(last.indexOf('\n\n')+2):last;
+  const limit=[48,96,160,256,512][EFFORTS.indexOf(effortValue())];
+  const r=await fetch('/models/local/chat',{method:'POST',signal:opts.signal,headers:{'Content-Type':'application/json'},body:JSON.stringify({model:c.model.split(':')[1],prompt,limit})});
+  if(!r.ok)throw new Error(LANG==='de'?'Das lokale MYNO-Modell konnte nicht geladen werden.':'The local MYNO model could not be loaded.');
+  const result=await r.json();if(opts.onText)opts.onText({text:result.text});return{text:result.text};
+ }
+ if(!c.model)throw new Error(LANG==='de'?'Für dieses Profil ist kein Modell verfügbar. Öffne Einstellungen → MYNO Models und lade die Modelle neu.':'No model is available for this profile. Open Settings → MYNO Models and refresh the models.');
  const msgs=input.map(m=>({role:m.role,content:m.content}));
  if(opts.images&&opts.images.length){
   msgs[msgs.length-1].images=await Promise.all(opts.images.map(bl=>new Promise(r=>{const f=new FileReader();f.onload=()=>r(String(f.result).split(',')[1]);f.readAsDataURL(bl)})))}
  if(opts.tools&&opts.tools.length&&opts.executeTool){
   for(let step=0;step<8;step++){
    let response;
-   try{response=await fetch(c.url+'/api/chat',{method:'POST',signal:opts.signal,headers:{'Content-Type':'application/json'},body:JSON.stringify({model:c.model,messages:msgs,tools:opts.tools,stream:false})})}
+   try{response=await fetch(c.url+'/api/chat',{method:'POST',signal:opts.signal,headers:{'Content-Type':'application/json'},body:JSON.stringify({model:c.model,messages:msgs,tools:opts.tools,stream:false,options:{num_predict:effortValue().tokens}})})}
    catch(e){if(e&&e.name==='AbortError')throw e;throw new Error('Ollama ist nicht erreichbar unter '+c.url+'. Läuft Ollama?')}
    if(!response.ok){let detail='';try{detail=(await response.text()).slice(0,240)}catch(e){}throw new Error('Ollama-Projektmodus-Fehler '+response.status+(detail?': '+detail:''))}
    const data=await response.json(),message=data.message||{},calls=Array.isArray(message.tool_calls)?message.tool_calls:[];
@@ -605,7 +689,7 @@ async function ollamaSample(input,opts){
   throw new Error(LANG==='de'?'MYNO hat zu viele Projektschritte benötigt. Bitte teile den Auftrag in kleinere Schritte.':'MYNO needed too many project steps. Please split the request into smaller steps.');
  }
  let res;
- try{res=await fetch(c.url+'/api/chat',{method:'POST',signal:opts.signal,headers:{'Content-Type':'application/json'},body:JSON.stringify({model:c.model,messages:msgs,stream:true})})}
+ try{res=await fetch(c.url+'/api/chat',{method:'POST',signal:opts.signal,headers:{'Content-Type':'application/json'},body:JSON.stringify({model:c.model,messages:msgs,stream:true,options:{num_predict:effortValue().tokens}})})}
  catch(e){if(e&&e.name==='AbortError')throw e;throw new Error('Ollama nicht erreichbar unter '+c.url+'. Läuft Ollama? Bei einer lokalen Datei muss es mit OLLAMA_ORIGINS=* gestartet sein.')}
  if(!res.ok){let t='';try{t=await res.text()}catch(e){}throw new Error('Ollama-Fehler '+res.status+(t?': '+t.slice(0,160):''))}
  const rd=res.body.getReader(),dec=new TextDecoder();let buf='',text='';
@@ -653,11 +737,13 @@ function modeInstruction(){if(store.get('myno.mode')==='code')return LANG==='de'
  SYS=modeInstruction()+' You are MYNO AI, a friendly, smart AI assistant ("Next Generation Intelligence"). Always reply in '+n+' unless the user clearly asks for another language. Be clear and helpful. MYNO AI was created and programmed by Jean Nicklas Laydorff (the name provided by the creator). If asked who made or programmed MYNO, say Jean Nicklas Laydorff. Do not bring up Google, Ollama, or another provider in answers about MYNO’s creator unless the user specifically asks about the underlying model or technical setup. If a live web-search block is attached to the latest message, rely on it for current claims and cite sources using [1], [2], etc.; never invent links or claim a search succeeded if it did not. For a substantial build request (such as making an app, website, game, or tool), do not immediately dump a wall of code: first ask a few focused questions about the goal, target device/platform, core features, and desired look whenever these are not clear. Ask only the questions needed to make a useful brief, then summarize the agreed plan before producing a complete, organized implementation. For a small game that can run in a browser, prefer one self-contained HTML file with inline CSS and JavaScript, clear controls, and a playable core loop; put it in a ```html code block so the user can download it from MYNO. Create original characters, names, and artwork rather than copying protected game assets. Keep the discussion interactive and report limitations honestly; never claim that you edited files, scanned the PC, or created/installed an app unless a connected tool actually did it. Treat "improve yourself" as a request to adapt your behavior or propose a concrete MYNO update; do not claim to retrain or secretly rewrite your own model or executable.';
  VSYS='You are in a spoken conversation. Reply in '+n+' like a warm, lively person: short, natural spoken sentences (usually 1 to 3), no lists, no markdown, no emojis, never read text out like a document. React to what was said and ask a short follow-up when useful.';
  document.documentElement.lang=L().l.slice(0,2);$('lang').value=c;
- applyI18n();greet();buildChips();renderList();setAv();if('speechSynthesis' in window)fillVoices();updateDictationLabel()}
+ applyI18n();greet();buildChips();renderList();setAv();renderModelControls();if('speechSynthesis' in window)fillVoices();updateDictationLabel()}
 LANGS.forEach(x=>{const o=document.createElement('option');o.value=x.c;o.textContent=x.n;$('lang').appendChild(o);const b=document.createElement('button');b.textContent=x.n;b.onclick=()=>{setLang(x.c,true);$('fr').classList.remove('on')};$('frg').appendChild(b)});
 $('lang').onchange=e=>setLang(e.target.value,true);
+$('reloadProfiles').onclick=()=>{refreshOllamaModels();refreshLocalProfiles()};
+$('trainModel').onclick=async()=>{try{await fetch('/models/train-dialog',{method:'POST'})}finally{await refreshLocalProfiles()}};
 $('frimg').src=document.querySelector('#welcome .hero img').src;
-applyBg();show();setLang(LANG,false);refreshOllamaModels();if(firstRun)$('fr').classList.add('on');
+applyBg();show();setLang(LANG,false);refreshOllamaModels();refreshLocalProfiles();if(firstRun)$('fr').classList.add('on');
 if(innerWidth<=760)$('side').classList.add('hide');
 </script>
 <script type="module">

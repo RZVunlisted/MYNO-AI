@@ -1,0 +1,36 @@
+{"prompt":"Write a Python function that adds two numbers.","response":"def add(a, b):\n    return a + b"}
+{"prompt":"Write a Python function that doubles a number.","response":"def double(n):\n    return n * 2"}
+{"prompt":"Write a Python function that squares a number.","response":"def square(n):\n    return n * n"}
+{"prompt":"Write a Python function that checks even numbers.","response":"def is_even(n):\n    return n % 2 == 0"}
+{"prompt":"Write a Python function that finds the average.","response":"def average(values):\n    return sum(values) / len(values) if values else 0"}
+{"prompt":"How do I print hello in Python?","response":"print(\"Hello\")"}
+{"prompt":"How do I loop over a list in Python?","response":"for item in items:\n    print(item)"}
+{"prompt":"How do I define a function in Python?","response":"def greet(name):\n    return f\"Hello, {name}!\""}
+{"prompt":"How do I create a list in Python?","response":"numbers = [1, 2, 3]"}
+{"prompt":"How do I sort a list in Python?","response":"numbers = sorted(numbers)"}
+{"prompt":"How do I count characters in Python?","response":"count = len(text)"}
+{"prompt":"How do I make a dictionary in Python?","response":"person = {\"name\": \"Alex\", \"age\": 20}"}
+{"prompt":"How do I write a condition in Python?","response":"if number > 0:\n    print(\"Positive\")"}
+{"prompt":"How do I write a while loop in Python?","response":"n = 0\nwhile n < 3:\n    print(n)\n    n += 1"}
+{"prompt":"Write a JavaScript function that adds two numbers.","response":"function add(a, b) {\n  return a + b;\n}"}
+{"prompt":"How do I print hello in JavaScript?","response":"console.log('Hello');"}
+{"prompt":"How do I declare a constant in JavaScript?","response":"const count = 3;"}
+{"prompt":"How do I loop over an array in JavaScript?","response":"for (const item of items) {\n  console.log(item);\n}"}
+{"prompt":"How do I create an array in JavaScript?","response":"const numbers = [1, 2, 3];"}
+{"prompt":"How do I write an arrow function?","response":"const double = n => n * 2;"}
+{"prompt":"How do I create a basic HTML page?","response":"<!doctype html>\n<html><head><title>Page</title></head><body><h1>Hello</h1></body></html>"}
+{"prompt":"How do I color text with CSS?","response":"p { color: blue; }"}
+{"prompt":"How do I center content with CSS?","response":".container { display: flex; justify-content: center; align-items: center; }"}
+{"prompt":"How do I define a C# method that adds two integers?","response":"static int Add(int a, int b) => a + b;"}
+{"prompt":"How do I print hello in C#?","response":"Console.WriteLine(\"Hello\");"}
+{"prompt":"What is a function?","response":"A function is a reusable piece of code that can accept inputs and return a result."}
+{"prompt":"What is a variable?","response":"A variable is a named value used by a program."}
+{"prompt":"What is a loop?","response":"A loop repeats a set of instructions."}
+{"prompt":"What is a list?","response":"A list is an ordered collection of values."}
+{"prompt":"What is a comment in code?","response":"A comment is explanatory text for people reading the source code."}
+{"prompt":"Write a Python function that reverses a string.","response":"def reverse(text):\n    return text[::-1]"}
+{"prompt":"Write a JavaScript function that squares a number.","response":"const square = n => n * n;"}
+{"prompt":"How do I join strings in Python?","response":"result = \" \".join(words)"}
+{"prompt":"How do I add an item to a JavaScript array?","response":"items.push(value);"}
+{"prompt":"How do I add an item to a Python list?","response":"items.append(value)"}
+{"prompt":"How do I access the first item of a list?","response":"first = items[0]"}

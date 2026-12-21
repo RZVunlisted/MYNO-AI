@@ -13,4 +13,6 @@ secrets/
 credentials/
 models/
 supertonic-3/
+*.pt
+__pycache__/
 

@@ -1,0 +1,34 @@
+# MYNO experimental models
+
+The Windows app has a model picker, response budget and separate Normal and Code modes. The free profiles 1.1, 1.2 and Code 1.5 use installed Ollama models. Assign them in Settings → MYNO Models. Multiple profiles may use the same underlying model.
+
+The owner-preview build adds MYNO 1.9 and Code 1.6 and the model-training dialog. These small decoders start with random weights and train on JSONL examples. They are experimental, have very limited general knowledge and are likely to memorize the bundled examples. They are not comparable to large pretrained assistants. The code model uses a wider network and includes code examples.
+
+## Local training
+
+Install Python 3.12 and PyTorch in a Python environment. In Settings → MYNO Models, open the training dialog and select the environment's Python executable and a JSONL file. Each line contains a prompt and response:
+
+```json
+{"prompt":"What is water?","response":"Water is H2O."}
+```
+
+Choose 1.9, 1.6 or a new name and mode. Enable continuation to resume from an existing checkpoint. The app reloads the model list when the dialog closes. Models and checkpoints are stored under `%LOCALAPPDATA%\MYNO\models`.
+
+The command-line trainer can also be used independently:
+
+```powershell
+python training/train.py --data training/data/general.jsonl --output "$env:LOCALAPPDATA\MYNO\models\1.9" --steps 1000
+python training/train.py --data training/data/code.jsonl training/data/general.jsonl --output "$env:LOCALAPPDATA\MYNO\models\1.6" --width 96 --heads 4 --steps 1400
+```
+
+Use `--resume path/to/checkpoint.pt` to continue training. The JSON export is used for inference by the app. Keep the matching .pt file for future training.
+
+## Preview build
+
+The default build shows only free profiles. To create a local owner-preview build:
+
+```powershell
+dotnet publish NovaWindowsApp.csproj -c Release -r win-x64 --self-contained true -p:MynoOwnerPreview=true -o publish
+```
+
+Preview is a local build option. It does not provide account-based access control. The trained weights are local and are not included in the repository or release.

@@ -4,6 +4,10 @@ MYNO AI is a Windows desktop assistant with a WebView2 interface, optional voice
 
 **Developer:** Rezov
 
+## Models
+
+MYNO includes Normal and Code modes, a model picker and an adjustable response effort. See [training](training/README.md) for the experimental local model trainer and owner-preview build.
+
 ## Build on Windows
 
 Install the .NET 10 SDK and the Microsoft Edge WebView2 Runtime, then run:

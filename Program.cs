@@ -39,6 +39,10 @@ internal sealed class NovaWindow : Form
     private static readonly HttpClient imageGeneratorHttp = new() { Timeout = TimeSpan.FromMinutes(8) };
     private static readonly HttpClient webSearchHttp = new() { Timeout = TimeSpan.FromSeconds(12) };
     private static readonly HttpClient timeHttp = new() { Timeout = TimeSpan.FromSeconds(5) };
+    private static bool OwnerPreview => Assembly.GetExecutingAssembly().GetCustomAttributes<AssemblyMetadataAttribute>()
+        .Any(a => a.Key == "MynoOwnerPreview" && a.Value == "true");
+    private static string ModelFolder => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MYNO", "models");
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, (DateTime Modified, MynoTinyModel Model)> localModels = new();
     private readonly CancellationTokenSource serverStop = new();
     private TcpListener? contentServer;
     private string workspaceRoot = string.Empty;
@@ -78,8 +82,10 @@ internal sealed class NovaWindow : Form
             using (var resource = Assembly.GetExecutingAssembly().GetManifestResourceStream("NovaDesktop.nova-chat.html"))
             {
                 if (resource is null) throw new InvalidOperationException("MYNO AI-Oberfläche fehlt in der App.");
-                using var output = File.Create(htmlPath);
-                await resource.CopyToAsync(output);
+                using var reader = new StreamReader(resource);
+                var html = await reader.ReadToEndAsync();
+                html = html.Replace("/*MYNO_OWNER_PREVIEW*/false", OwnerPreview ? "true" : "false");
+                await File.WriteAllTextAsync(htmlPath, html, Encoding.UTF8);
             }
 
             using (var resource = Assembly.GetExecutingAssembly().GetManifestResourceStream("NovaDesktop.supertonic-helper.js"))
@@ -262,6 +268,53 @@ internal sealed class NovaWindow : Form
                 var requestTarget = parts[1];
                 var requestPath = Uri.UnescapeDataString(requestTarget.Split('?')[0]);
                 var method = parts[0];
+                if (requestPath == "/models/local/status" && method == "GET")
+                {
+                    var names = OwnerPreview && Directory.Exists(ModelFolder)
+                        ? Directory.GetFiles(ModelFolder, "*.json").Select(Path.GetFileNameWithoutExtension)
+                            .Where(id => id is "1.9" or "1.6" || (id != null && id.StartsWith("custom-"))).ToArray()
+                        : [];
+                    await WriteHttpResponseAsync(stream, 200, "application/json; charset=utf-8", JsonSerializer.SerializeToUtf8Bytes(names), token);
+                    return;
+                }
+                if (requestPath == "/models/local/chat" && method == "POST")
+                {
+                    if (!OwnerPreview || contentLength is < 1 or > 32768)
+                    {
+                        await WriteHttpResponseAsync(stream, 400, "application/json; charset=utf-8", Encoding.UTF8.GetBytes("{\"error\":\"Invalid model request.\"}"), token);
+                        return;
+                    }
+                    var body = new byte[contentLength];
+                    await stream.ReadExactlyAsync(body, token);
+                    using var request = JsonDocument.Parse(body);
+                    var id = request.RootElement.GetProperty("model").GetString();
+                    if (id is not ("1.9" or "1.6") &&
+                        !(id != null && System.Text.RegularExpressions.Regex.IsMatch(id, "^custom-(normal|code)-[A-Za-z0-9][A-Za-z0-9_-]{0,30}$")))
+                        throw new ArgumentException("Unknown MYNO model.");
+                    var path = Path.Combine(ModelFolder, id + ".json");
+                    var modified = File.GetLastWriteTimeUtc(path);
+                    var entry = localModels.AddOrUpdate(path,
+                        _ => (modified, MynoTinyModel.Load(path)),
+                        (_, old) => old.Modified == modified ? old : (modified, MynoTinyModel.Load(path)));
+                    var prompt = request.RootElement.GetProperty("prompt").GetString() ?? "";
+                    var limit = request.RootElement.GetProperty("limit").GetInt32();
+                    var answer = await Task.Run(() => entry.Model.Generate(prompt, limit, token), token);
+                    await WriteHttpResponseAsync(stream, 200, "application/json; charset=utf-8", JsonSerializer.SerializeToUtf8Bytes(new { text = answer }), token);
+                    return;
+                }
+                if (requestPath == "/models/train-dialog" && method == "POST" && OwnerPreview)
+                {
+                    var completion = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+                    void OpenTrainer()
+                    {
+                        try { using var dialog = new ModelTrainingDialog(); dialog.ShowDialog(this); completion.TrySetResult(true); }
+                        catch (Exception ex) { completion.TrySetException(ex); }
+                    }
+                    if (InvokeRequired) BeginInvoke((Action)OpenTrainer); else OpenTrainer();
+                    await completion.Task;
+                    await WriteHttpResponseAsync(stream, 200, "application/json; charset=utf-8", Encoding.UTF8.GetBytes("{\"closed\":true}"), token);
+                    return;
+                }
                 if (requestPath == "/time/now" && method == "GET")
                 {
                     try
