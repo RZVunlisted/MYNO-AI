@@ -785,5 +785,89 @@ window.MYNOTTS={async synthesize(text,language,speed,onProgress){
 document.body.classList.add('holiday');
 (()=>{const c=document.getElementById('snow'),x=c.getContext('2d');let w=0,h=0,flakes=[],raf=0;const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;function resize(){const d=Math.min(devicePixelRatio||1,2);w=innerWidth;h=innerHeight;c.width=Math.round(w*d);c.height=Math.round(h*d);c.style.width=w+'px';c.style.height=h+'px';x.setTransform(d,0,0,d,0,0);flakes=Array.from({length:Math.max(28,Math.min(90,Math.round(w*h/15000)))},()=>({x:Math.random()*w,y:Math.random()*h,r:1+Math.random()*2.2,s:.45+Math.random()*1.25,dr:(Math.random()-.5)*.45,a:.28+Math.random()*.55}));draw(false)}function draw(move=true){x.clearRect(0,0,w,h);for(const f of flakes){x.beginPath();x.fillStyle=`rgba(255,255,255,${f.a})`;x.arc(f.x,f.y,f.r,0,Math.PI*2);x.fill();if(move){f.y+=f.s;f.x+=f.dr;if(f.y>h+4){f.y=-4;f.x=Math.random()*w}if(f.x<-4)f.x=w+4;if(f.x>w+4)f.x=-4}}}function tick(){if(!document.body.classList.contains('snowy')){raf=0;return}draw(true);raf=requestAnimationFrame(tick)}function sync(){if(document.body.classList.contains('snowy')){draw(false);if(!reduce&&!raf)raf=requestAnimationFrame(tick)}else{if(raf)cancelAnimationFrame(raf);raf=0;x.clearRect(0,0,w,h)}}resize();sync();document.addEventListener('myno-background-changed',sync);addEventListener('resize',()=>{resize();sync()},{passive:true})})();
 </script>
+<style>
+.myno-menu-wrap,.myno-picker-wrap{position:relative}
+.myno-menu-wrap{margin:12px 12px 4px}
+.myno-trigger{display:flex;align-items:center;gap:8px;color:#dcecff;background:rgba(22,39,59,.82);border:1px solid rgba(112,164,244,.28);border-radius:11px;cursor:pointer;font:inherit}
+.myno-menu-wrap .myno-trigger{width:100%;padding:10px 12px;justify-content:space-between;font-weight:650}
+.myno-trigger:hover,.myno-option:hover{background:#263b57;border-color:#65baff}
+.myno-picker-wrap{margin-left:auto;margin-right:10px}
+.myno-picker-wrap .myno-trigger{padding:7px 10px;font-size:13px;white-space:nowrap}
+.myno-pop{position:absolute;z-index:20;background:#182332;color:#e3edff;border:1px solid #354c6c;border-radius:15px;box-shadow:0 12px 36px #0008;padding:8px;min-width:220px}
+.myno-pop[hidden]{display:none}
+.myno-menu-wrap .myno-pop{top:calc(100% + 6px);left:0;right:0}
+.myno-picker-wrap .myno-pop{bottom:calc(100% + 10px);right:0;width:278px}
+.myno-option{display:block;width:100%;text-align:left;padding:9px 10px;border:0;border-radius:9px;background:transparent;color:inherit;font:inherit;cursor:pointer}
+.myno-option[aria-checked=true]{background:#263c59;color:#9cdbff}
+.myno-option small{display:block;color:#a6bad1;font-size:11px;margin-top:3px}
+.myno-effort{border-top:1px solid #354c6c;margin:7px 3px 0;padding:12px 5px 5px}
+.myno-effort input{width:100%;accent-color:#58b7ff;cursor:pointer}
+.myno-effort strong{display:block;color:#9cdbff;margin-bottom:8px}
+.myno-update{flex:none;padding:7px;border-radius:9px}
+.myno-toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);z-index:50;background:#192b42;border:1px solid #426992;color:#e2f2ff;border-radius:12px;padding:10px 16px;box-shadow:0 5px 24px #0007;max-width:85vw}
+</style>
+<script>
+(()=>{
+ const de=()=>LANG==='de';
+ const side=$('side'), mode=document.createElement('div');
+ mode.className='myno-menu-wrap';
+ mode.innerHTML='<button class="myno-trigger" id="modeButton" aria-expanded="false"></button><div class="myno-pop" id="modeMenu" role="menu" hidden></div>';
+ side.prepend(mode);
+ const box=$('box'), picker=document.createElement('div');
+ picker.className='myno-picker-wrap';
+ picker.innerHTML='<button class="myno-trigger" id="modelButton" aria-expanded="false"></button><div class="myno-pop" id="modelMenu" hidden><div id="modelOptions" role="menu"></div><div class="myno-effort"><strong id="effortLabel"></strong><input id="effortRange" type="range" min="0" max="4" step="1"></div></div>';
+ box.querySelector('.row').insertBefore(picker,$('send'));
+ $('profilePicker').parentElement.style.display='none';
+ const update=$('update');
+ const updateRow=update.parentElement;
+ update.className='ib myno-update';
+ update.innerHTML='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 7v5h-5M4 17v-5h5"/><path d="M5.5 9A7.5 7.5 0 0 1 19 8l1 4M4 12l1 4a7.5 7.5 0 0 0 13.5-1"/></svg>';
+ $('me').append(update);
+ updateRow.style.display='none';
+ function close(){for(const [b,m] of [[$('modeButton'),$('modeMenu')],[$('modelButton'),$('modelMenu')]]){m.hidden=true;b.setAttribute('aria-expanded','false')}}
+ function toggle(b,m){const show=m.hidden;close();m.hidden=!show;b.setAttribute('aria-expanded',String(show))}
+ $('modeButton').onclick=()=>toggle($('modeButton'),$('modeMenu'));
+ $('modelButton').onclick=()=>toggle($('modelButton'),$('modelMenu'));
+ document.addEventListener('click',e=>{if(!mode.contains(e.target)&&!picker.contains(e.target))close()});
+ document.addEventListener('keydown',e=>{if(e.key==='Escape')close()});
+ function option(label,detail,selected,action){
+  const b=document.createElement('button');b.className='myno-option';b.setAttribute('role','menuitemradio');b.setAttribute('aria-checked',String(selected));
+  b.textContent=label+(selected?' ✓':'');if(detail){const s=document.createElement('small');s.textContent=detail;b.append(s)}
+  b.onclick=()=>{action();close();sync()};return b;
+ }
+ function sync(){
+  const current=$('mynoMode').value, active=activeProfile(), effort=effortValue();
+  $('modeButton').textContent=(current==='code'?'MYNO CODE':'MYNO AI')+' ▾';
+  const mm=$('modeMenu');mm.replaceChildren();
+  for(const [id,name,desc] of [['normal','MYNO AI',de()?'Schreiben, Lernen und Alltag':'Writing, learning and everyday help'],['code','MYNO CODE',de()?'Programmieren und Projekte':'Programming and projects']]){
+   mm.append(option(name,desc,current===id,()=>{$('mynoMode').value=id;$('mynoMode').onchange()}));
+  }
+  $('modelButton').textContent=profileName(active)+' · '+(de()?effort.de:effort.en)+' ▾';
+  const opts=$('modelOptions');opts.replaceChildren();
+  for(const p of profileList().filter(p=>p.mode===current)){
+   opts.append(option(profileName(p),null,p.id===active.id,()=>{$('profilePicker').value=p.id;$('profilePicker').onchange()}));
+  }
+  $('effortLabel').textContent=(de()?'Aufwand: ':'Effort: ')+(de()?effort.de:effort.en);
+  $('effortRange').setAttribute('aria-label',de()?'Aufwand':'Effort');
+  $('effortRange').value=String(EFFORTS.indexOf(effort));
+  update.title=de()?'MYNO aktualisieren':'Update MYNO';update.setAttribute('aria-label',update.title);
+ }
+ $('effortRange').oninput=e=>{const level=EFFORTS[Number(e.target.value)];store.set('myno.effort',level.id);renderModelControls()};
+ const originalRender=renderModelControls;
+ renderModelControls=function(){originalRender();sync()};
+ let timer;
+ function toast(message){let t=document.querySelector('.myno-toast');if(!t){t=document.createElement('div');t.className='myno-toast';t.setAttribute('role','status');document.body.append(t)}t.textContent=message;clearTimeout(timer);timer=setTimeout(()=>t.remove(),9000)}
+ update.onclick=async e=>{
+  e.stopPropagation();update.disabled=true;toast(de()?'Suche und lade MYNO-Update …':'Checking and downloading MYNO update …');
+  try{
+   const r=await fetch('/updates/install',{method:'POST'}), data=await r.json();
+   if(!r.ok)throw new Error(data.error||r.statusText);
+   toast(data.restarting?(de()?'Update geladen. MYNO startet neu.':'Update downloaded. Restarting MYNO.'):(de()?'MYNO ist aktuell. ':'MYNO is up to date. ')+data.version);
+  }catch(err){toast((de()?'Update fehlgeschlagen: ':'Update failed: ')+err.message)}
+  finally{update.disabled=false}
+ };
+ sync();
+})();
+</script>
 </body>
 </html>

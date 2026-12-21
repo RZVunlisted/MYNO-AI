@@ -13,9 +13,19 @@ namespace NovaDesktop;
 internal static class Program
 {
     [STAThread]
-    private static void Main()
+    private static void Main(string[] args)
     {
         ApplicationConfiguration.Initialize();
+        if (args.Length > 0 && args[0] == "--apply-update")
+        {
+            MynoUpdater.Apply(args);
+            return;
+        }
+        if (CompiledOwnerPreview)
+        {
+            Directory.CreateDirectory(MynoUpdater.DataFolder);
+            if (!File.Exists(MynoUpdater.OwnerMarker)) File.WriteAllText(MynoUpdater.OwnerMarker, "enabled");
+        }
         using var singleInstance = new Mutex(true, @"Local\Nova_EigeneKI_SingleInstance", out var isFirstInstance);
         if (!isFirstInstance)
         {
@@ -28,6 +38,9 @@ internal static class Program
         }
         Application.Run(new NovaWindow());
     }
+
+    internal static bool CompiledOwnerPreview => Assembly.GetExecutingAssembly().GetCustomAttributes<AssemblyMetadataAttribute>()
+        .Any(a => a.Key == "MynoOwnerPreview" && a.Value == "true");
 }
 
 internal sealed class NovaWindow : Form
@@ -39,8 +52,7 @@ internal sealed class NovaWindow : Form
     private static readonly HttpClient imageGeneratorHttp = new() { Timeout = TimeSpan.FromMinutes(8) };
     private static readonly HttpClient webSearchHttp = new() { Timeout = TimeSpan.FromSeconds(12) };
     private static readonly HttpClient timeHttp = new() { Timeout = TimeSpan.FromSeconds(5) };
-    private static bool OwnerPreview => Assembly.GetExecutingAssembly().GetCustomAttributes<AssemblyMetadataAttribute>()
-        .Any(a => a.Key == "MynoOwnerPreview" && a.Value == "true");
+    private static bool OwnerPreview => Program.CompiledOwnerPreview || File.Exists(MynoUpdater.OwnerMarker);
     private static string ModelFolder => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MYNO", "models");
     private readonly CancellationTokenSource serverStop = new();
     private TcpListener? contentServer;
@@ -370,18 +382,20 @@ internal sealed class NovaWindow : Form
                     await WriteHttpResponseAsync(stream, 200, "application/json; charset=utf-8", payload, token);
                     return;
                 }
-                if (requestPath == "/updates/open" && method == "POST")
+                if (requestPath == "/updates/install" && method == "POST")
                 {
-                    var releaseUrl = $"https://github.com/{GitHubRepository}/releases/latest";
-                    Process.Start(new ProcessStartInfo(releaseUrl) { UseShellExecute = true });
-                    await WriteHttpResponseAsync(stream, 200, "application/json; charset=utf-8", JsonSerializer.SerializeToUtf8Bytes(new { opened = true }), token);
-                    return;
-                }
-                if (requestPath == "/updates/download" && method == "POST")
-                {
-                    var downloadUrl = $"https://github.com/{GitHubRepository}/releases/latest/download/MYNOAI.exe";
-                    Process.Start(new ProcessStartInfo(downloadUrl) { UseShellExecute = true });
-                    await WriteHttpResponseAsync(stream, 200, "application/json; charset=utf-8", JsonSerializer.SerializeToUtf8Bytes(new { opened = true }), token);
+                    try
+                    {
+                        var result = await MynoUpdater.InstallLatestAsync(GitHubRepository, token);
+                        await WriteHttpResponseAsync(stream, 200, "application/json; charset=utf-8",
+                            JsonSerializer.SerializeToUtf8Bytes(new { restarting = result.Restarting, version = result.Version }), token);
+                        if (result.Restarting) BeginInvoke((Action)Close);
+                    }
+                    catch (Exception ex) when (ex is HttpRequestException or IOException or InvalidOperationException or JsonException or System.ComponentModel.Win32Exception or TaskCanceledException)
+                    {
+                        await WriteHttpResponseAsync(stream, 503, "application/json; charset=utf-8",
+                            JsonSerializer.SerializeToUtf8Bytes(new { error = ex.Message }), token);
+                    }
                     return;
                 }
                 if (requestPath == "/workspace/status" && method == "GET")
