@@ -158,10 +158,10 @@ body.snowy #snow{display:block;position:fixed;inset:0;width:100%;height:100%;z-i
  <div class="ctl"><label>Language / Sprache</label><select id="lang" class="btn" style="color:var(--tx)"></select></div>
   <div class="ctl"><label for="mynoMode">MYNO-Modus</label><select id="mynoMode" class="btn" style="color:var(--tx)"><option value="normal">Normal MYNO</option><option value="code">MYNO Code</option></select></div>
   <div class="ctl"><label for="effortSetting">Aufwand / Effort</label><select id="effortSetting" class="btn" style="color:var(--tx)"></select></div>
-  <div class="ctl" style="display:block"><h3>MYNO Colab-Verbindung</h3><p style="color:var(--mut);font-size:13px">URL und Token aus dem MYNO-Colab-Notebook einfügen. Ohne URL verwendet MYNO Ollama auf diesem PC.</p></div>
-  <div class="ctl"><label for="colabUrl">Colab-Server-URL</label><input id="colabUrl" class="btn" type="url" placeholder="https://….trycloudflare.com" autocomplete="off"></div>
-  <div class="ctl"><label for="colabToken">Colab-Zugriffstoken</label><input id="colabToken" class="btn" type="password" placeholder="Token aus dem Notebook" autocomplete="new-password"></div>
-  <div class="ctl"><button class="btn pr" id="colabConnect" type="button">Colab verbinden</button></div>
+  <div class="ctl" data-dev-only hidden style="display:block"><h3>MYNO Dev · Colab-Verbindung</h3><p style="color:var(--mut);font-size:13px">Nur im Dev-Modus: URL und Token aus dem MYNO-Colab-Testserver einfügen. Im normalen Modus nutzt MYNO Ollama auf diesem PC.</p></div>
+  <div class="ctl" data-dev-only hidden><label for="colabUrl">Colab-Testserver-URL</label><input id="colabUrl" class="btn" type="url" placeholder="https://….trycloudflare.com" autocomplete="off"></div>
+  <div class="ctl" data-dev-only hidden><label for="colabToken">Colab-Testzugriffstoken</label><input id="colabToken" class="btn" type="password" placeholder="Token aus dem Notebook" autocomplete="new-password"></div>
+  <div class="ctl" data-dev-only hidden><button class="btn pr" id="colabConnect" type="button">Colab-Testserver verbinden</button></div>
   <div class="ctl" hidden style="display:none"><h3>MYNO Models</h3><p id="modelHelp"></p><div id="modelMappings"></div><button class="btn" id="reloadProfiles" type="button">↻ Models</button></div>
   <div class="ctl" id="trainControls" style="display:none"><button class="btn" id="trainModel" type="button">Modell erstellen / weitertrainieren</button></div>
   <div class="ctl" id="baseFallbackControl" style="display:none"><label for="baseFallback">Lokales Basismodell bei unbekannten Fragen</label><input id="baseFallback" type="checkbox" checked></div>
@@ -206,6 +206,17 @@ const PRE=[
  {n:'Weiß',v:'#f2f3f5'}
 ];
 const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){return false}return true}};
+let devModeEnabled=false;
+function setDevMode(enabled){
+ devModeEnabled=!!enabled;
+ document.querySelectorAll('[data-dev-only]').forEach(el=>{el.hidden=!devModeEnabled});
+ $('fine').textContent=devModeEnabled?'MYNO Dev-Modus aktiv · Colab ist nur der Testserver.':'Normal-Modus aktiv · lokale Verbindung.';
+ if(devModeEnabled){$('ov').classList.add('on');refreshOllamaModels()}else{refreshOllamaModels()}
+}
+function handleDevCommand(text){
+ if(!/^\/myno-dev$/i.test(text.trim()))return false;
+ $('in').value='';setDevMode(!devModeEnabled);return true;
+}
 let chats=[],cur=null,busy=false,ctrl=null,sampleFn=null;
 try{chats=JSON.parse(store.get('nova.chats')||'[]')}catch(e){chats=[]}
 let bgs={v:PRE[0].v,dim:25};
@@ -359,6 +370,7 @@ function correctSavedCreatorReplies(){let changed=false;for(const c of chats){if
 correctSavedCreatorReplies();
 async function go(){
  const txt=$('in').value.trim()||(pend.length?'Beschreibe das Bild.':'');if(!txt||busy)return;
+ if(!pend.length&&handleDevCommand(txt))return;
  const creatorReply=pend.length?null:creatorReplyFor(txt);if(creatorReply){if(!cur){cur={title:txt.slice(0,40),msgs:[]};chats.unshift(cur)}cur.msgs.push({role:'user',content:txt,imgs:[]});$('in').value='';$('welcome').style.display='none';$('chips').style.display='none';$('msgs').style.display='block';bubble('user',txt,[]);bubble('assistant',creatorReply);cur.msgs.push({role:'assistant',content:creatorReply,sources:[]});persist();renderList();scrollEnd();return}
  let ai=null;try{ai=await getAI()}catch(e){}
  if(!ai){$('fine').textContent='Keine KI-Verbindung. Öffne die Seite über den claude.ai-Link oder wähle in den Einstellungen Ollama.';return}
@@ -662,7 +674,7 @@ async function refreshLocalProfiles(){
  try{const r=await fetch('/models/local/status',{cache:'no-store'});localProfiles=r.ok?await r.json():[]}catch(e){localProfiles=[]}
  renderModelControls();
 }
-function ollamaCfg(){const url=(store.get('myno.colab.url')||'').trim().replace(/\/+$/,'');return{url:url||'http://127.0.0.1:11434',token:store.get('myno.colab.token')||'',remote:!!url,model:profileBackend(activeProfile())}}
+function ollamaCfg(){const url=devModeEnabled?(store.get('myno.colab.url')||'').trim().replace(/\/+$/,''):'';return{url:url||'http://127.0.0.1:11434',token:devModeEnabled?(store.get('myno.colab.token')||''):'',remote:!!url,model:profileBackend(activeProfile())}}
 function ollamaFetch(path,options){const c=ollamaCfg();const headers={...(options?.headers||{})};if(c.remote&&c.token)headers.Authorization='Bearer '+c.token;return fetch(c.url+path,{...options,headers})}
 async function refreshOllamaModels(){
  const b=$('omrefresh'),list=$('omodel-list'),input=$('omodel');b.disabled=true;const old=b.textContent;b.textContent=LANG==='de'?'Suche …':'Loading …';
@@ -779,7 +791,7 @@ $('lang').onchange=e=>setLang(e.target.value,true);
 $('reloadProfiles').onclick=()=>{refreshOllamaModels();refreshLocalProfiles()};
 $('trainModel').onclick=async()=>{try{await fetch('/models/train-dialog',{method:'POST'})}finally{await refreshLocalProfiles()}};
 $('frimg').src=document.querySelector('#welcome .hero img').src;
-applyBg();show();setLang(LANG,false);if(ollamaCfg().remote)refreshOllamaModels();else fetch('/ollama/start',{method:'POST'}).then(refreshOllamaModels).catch(()=>refreshOllamaModels());refreshLocalProfiles();if(firstRun)$('fr').classList.add('on');
+applyBg();show();setLang(LANG,false);setDevMode(false);fetch('/ollama/start',{method:'POST'}).then(refreshOllamaModels).catch(()=>refreshOllamaModels());refreshLocalProfiles();if(firstRun)$('fr').classList.add('on');
 if(innerWidth<=760)$('side').classList.add('hide');
 </script>
 <script type="module">

@@ -2,10 +2,12 @@
 
 ## 1. Test in Colab
 
-Open `colab/MYNO-Colab-Server.ipynb` and run the cells in order. In the model
-startup cell, set `MYNO_MODEL_NAME` to the Ollama model tag being evaluated. The
-notebook reports a temporary URL and token; that session is for development and
-testing and stops being reachable when its runtime disconnects.
+In MYNO, type `/myno-dev` in the chat input to toggle Dev mode and reveal the
+Colab test-server settings. Open `colab/MYNO-Colab-Server.ipynb` and run the
+cells in order. In the model startup cell, set `MYNO_MODEL_NAME` to the Ollama
+model tag being evaluated. The notebook reports a temporary URL and token; that
+session is for development and testing and stops being reachable when its
+runtime disconnects.
 
 ## 2. Package an accepted model
 
@@ -30,6 +32,9 @@ does not exist until the Space is created.
 Do not bake a shared Space token into a public Windows executable: users can
 extract it. Broad public distribution needs per-user auth or server-side
 request/quota controls first. A private beta can use per-user token entry.
+
+`/myno-dev` only hides or reveals developer settings in the client. It is not an
+authentication mechanism and does not protect a remote Space or its token.
 
 ## Current service limits
 

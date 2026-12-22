@@ -12,6 +12,8 @@ MYNO AI is a Windows desktop assistant with a WebView2 interface, optional voice
   Space must be created and configured before the regular app can auto-connect.
   The current template requires the private `MYNO_API_TOKEN` Space secret.
 - The desktop app can still use local Ollama when no remote server is configured.
+- Colab controls are hidden in normal mode. Type `/myno-dev` in the chat input
+  to toggle the temporary Dev mode and show the Colab test-server settings.
 
 The small experimental checkpoints produced by `training/train.py` are not
 Ollama/Gemma model weights and cannot yet be deployed as Hugging Face inference
