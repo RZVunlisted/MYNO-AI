@@ -6,7 +6,6 @@ namespace NovaDesktop;
 
 internal sealed class ModelTrainingDialog : Form
 {
-    private readonly TextBox python = new() { Text = "python", Dock = DockStyle.Fill };
     private readonly TextBox data = new() { Dock = DockStyle.Fill };
     private readonly ComboBox name = new() { Dock = DockStyle.Fill, DropDownStyle = ComboBoxStyle.DropDown };
     private readonly ComboBox mode = new() { Dock = DockStyle.Fill, DropDownStyle = ComboBoxStyle.DropDownList };
@@ -29,8 +28,6 @@ internal sealed class ModelTrainingDialog : Form
         BackColor = Color.FromArgb(13, 19, 30); ForeColor = Color.FromArgb(232, 240, 250);
         var training = Path.Combine(root, "training");
         Directory.CreateDirectory(training);
-        string interpreterFile = Path.Combine(training, "python-path.txt");
-        if (File.Exists(interpreterFile)) python.Text = File.ReadAllText(interpreterFile).Trim();
         foreach (var file in new[] { "train.py", "general.jsonl", "code.jsonl" })
         {
             using var resource = Assembly.GetExecutingAssembly().GetManifestResourceStream("NovaDesktop." + file)
@@ -58,8 +55,7 @@ internal sealed class ModelTrainingDialog : Form
         layout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 145));
         layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         layout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 110));
-        layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-        for (int i = 1; i < 9; i++) layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        for (int i = 0; i < 9; i++) layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         void Row(int index, string title, Control field, Control? extra = null)
         {
@@ -73,21 +69,19 @@ internal sealed class ModelTrainingDialog : Form
             button.Click += (_, _) => { using var dialog = new OpenFileDialog { Filter = filter }; if (dialog.ShowDialog(this) == DialogResult.OK) target.Text = dialog.FileName; };
             return button;
         }
-        Row(0, "Python", python, Browse(python, "Python|python.exe|Programs|*.exe"));
-        Row(1, "Training data", data, Browse(data, "JSONL|*.jsonl|All files|*.*"));
-        Row(2, "Model name", name);
-        Row(3, "Mode", mode);
-        Row(4, "Training steps", steps);
-        layout.Controls.Add(resume, 1, 5); resume.Margin = new Padding(3, 10, 3, 10);
-        layout.Controls.Add(new Label { Text = "Progress", AutoSize = true, Anchor = AnchorStyles.Left, ForeColor = ForeColor }, 0, 6);
-        layout.Controls.Add(progress, 1, 6); layout.SetColumnSpan(progress, 2); progress.Margin = new Padding(3, 8, 3, 8);
-        layout.Controls.Add(status, 1, 7); layout.SetColumnSpan(status, 2); status.Margin = new Padding(3, 4, 3, 8);
+        Row(0, "Training data", data, Browse(data, "JSONL|*.jsonl|All files|*.*"));
+        Row(1, "Model name", name);
+        Row(2, "Mode", mode);
+        Row(3, "Training steps", steps);
+        layout.Controls.Add(resume, 1, 4); resume.Margin = new Padding(3, 10, 3, 10);
+        layout.Controls.Add(new Label { Text = "Progress", AutoSize = true, Anchor = AnchorStyles.Left, ForeColor = ForeColor }, 0, 5);
+        layout.Controls.Add(progress, 1, 5); layout.SetColumnSpan(progress, 2); progress.Margin = new Padding(3, 8, 3, 8);
+        layout.Controls.Add(status, 1, 6); layout.SetColumnSpan(status, 2); status.Margin = new Padding(3, 4, 3, 8);
         var actions = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Fill, FlowDirection = FlowDirection.LeftToRight, WrapContents = false };
-        actions.Controls.Add(start); actions.Controls.Add(stop); layout.Controls.Add(actions, 1, 8); layout.SetColumnSpan(actions, 2);
+        actions.Controls.Add(start); actions.Controls.Add(stop); layout.Controls.Add(actions, 1, 7); layout.SetColumnSpan(actions, 2);
         var note = new Label { Text = "Experimental: training checkpoints are local. MYNO chat currently uses saved prompt/answer examples; checkpoint weights do not power free-form replies.", AutoSize = true, MaximumSize = new Size(720, 0), ForeColor = Color.FromArgb(160, 180, 203), Margin = new Padding(3, 10, 3, 10) };
-        layout.Controls.Add(note, 0, 9); layout.SetColumnSpan(note, 3);
-        layout.Controls.Add(log, 0, 10); layout.SetColumnSpan(log, 3);
-        layout.RowCount = 11; layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+        layout.Controls.Add(note, 0, 7); layout.SetColumnSpan(note, 3);
+        layout.Controls.Add(log, 0, 9); layout.SetColumnSpan(log, 3);
         Controls.Add(layout);
 
         start.Click += async (_, _) => await TrainAsync(training);
@@ -133,7 +127,9 @@ internal sealed class ModelTrainingDialog : Form
         bool exists = File.Exists(output + ".pt");
         if (File.Exists(output + ".json") && (!resume.Checked || !exists) &&
             MessageBox.Show(this, "Replace the existing model profile and checkpoint?", "MYNO AI", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes) return;
-        var info = new ProcessStartInfo { FileName = python.Text.Trim(), UseShellExecute = false, CreateNoWindow = true,
+        string interpreterFile = Path.Combine(training, "python-path.txt");
+        string pythonExecutable = File.Exists(interpreterFile) ? File.ReadAllText(interpreterFile).Trim() : "python";
+        var info = new ProcessStartInfo { FileName = string.IsNullOrWhiteSpace(pythonExecutable) ? "python" : pythonExecutable, UseShellExecute = false, CreateNoWindow = true,
             RedirectStandardOutput = true, RedirectStandardError = true };
         foreach (var arg in new[] { Path.Combine(training, "train.py"), "--data", data.Text, "--output", output, "--steps", steps.Value.ToString() }) info.ArgumentList.Add(arg);
         if (entered == "1.6" || (!preset && mode.SelectedIndex == 1))
@@ -147,7 +143,6 @@ internal sealed class ModelTrainingDialog : Form
             p.ErrorDataReceived += (_, e) => { if (e.Data != null) BeginInvoke(() => AppendTrainingLine(e.Data)); };
             p.Start(); process = p; stop.Enabled = true; p.BeginOutputReadLine(); p.BeginErrorReadLine();
             await p.WaitForExitAsync();
-            if (p.ExitCode == 0) File.WriteAllText(Path.Combine(training, "python-path.txt"), python.Text.Trim());
             if (stopRequested) status.Text = "Training stopped. You can continue from the last saved checkpoint.";
             else if (p.ExitCode == 0) { status.Text = "Training complete. Reload MYNO models to see the profile."; progress.Value = progress.Maximum; }
             else status.Text = $"Training failed (exit code {p.ExitCode}). Check Python and PyTorch.";
