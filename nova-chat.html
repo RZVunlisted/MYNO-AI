@@ -66,6 +66,9 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
 .chip{background:var(--panel);backdrop-filter:blur(10px);border:1px solid var(--line);border-radius:10px;padding:6px 14px;font-size:14px}
 .chip:hover{background:var(--panel2)}.update-actions{display:flex;justify-content:center;align-items:center;gap:8px;margin:0 auto 10px}.update-btn{margin:0;padding:5px 13px;font-size:13px;border-color:rgba(61,184,255,.28);color:#cdeeff;background:rgba(30,75,110,.28);text-decoration:none}.update-btn:hover{border-color:var(--ac)}
 .fine{font-size:12px;color:var(--mut);margin-top:8px;text-align:center}
+#devPanel{display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;width:min(760px,100%);margin:0 auto 8px;padding:10px 12px;border:1px solid rgba(74,180,255,.32);border-radius:14px;background:var(--panel);backdrop-filter:blur(16px)}
+#devPanel[hidden]{display:none}
+#devPanelTitle{font-size:13px;font-weight:600;color:var(--ac);margin-right:4px}
 .download-html{margin:8px 0 0 42px;border:1px solid var(--line);border-radius:10px;padding:8px 12px;background:var(--panel);color:var(--tx);cursor:pointer;font:inherit;font-size:13px}.download-html:hover{border-color:#6e9eff;background:var(--panel2)}
 #ov{position:fixed;inset:0;z-index:5;background:rgba(0,0,0,.55);display:none;align-items:center;justify-content:center;padding:16px}
 #ov.on{display:flex}
@@ -134,6 +137,7 @@ body.snowy #snow{display:block;position:fixed;inset:0;width:100%;height:100%;z-i
    <div class="update-actions" style="align-items:center;gap:8px;flex-wrap:wrap">
     <select id="profilePicker" class="btn" aria-label="MYNO model"></select>
     <select id="effortPicker" class="btn" aria-label="Response effort"></select>
+    <button id="holidaySong" class="chip update-btn" type="button" title="Weihnachtssong abspielen">▶　Weihnachtssong</button><audio id="holidayAudio" src="/cozy-winter-wonderland.mp3" preload="none"></audio>
    </div>
     <div class="update-actions"><button id="update" class="chip update-btn" type="button" title="Nach Updates suchen">↻　Update</button><a id="downloadLatest" class="chip update-btn" href="#" role="button">↓　Neueste Version herunterladen</a></div>
    <div id="box">
@@ -142,6 +146,7 @@ body.snowy #snow{display:block;position:fixed;inset:0;width:100%;height:100%;z-i
     <div class="row"><div class="l"><button class="ib" id="att" title="Bild hinzufügen"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5l-8.6 8.6a5 5 0 01-7-7l9-9a3.3 3.3 0 014.7 4.7l-9 9a1.7 1.7 0 01-2.4-2.4l8.3-8.3"/></svg></button><button class="ib" id="dictate" type="button" title="Dictate speech to text" aria-label="Dictate speech to text"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3M8 22h8"/></svg></button><button class="ib" id="vc" title="Sprachchat"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 10v4M8 6v12M12 3v18M16 7v10M20 10v4"/></svg></button><input type="file" id="fi" accept="image/*" multiple hidden><span>MYNO AI</span></div><button id="send" disabled title="Senden"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button></div>
    </div>
    <div class="chips" id="chips"></div>
+   <div id="devPanel" class="dev-panel" hidden><span id="devPanelTitle">MYNO Developer mode</span><button class="btn" id="devColab" type="button">Colab öffnen &amp; Parameter testen</button><button class="btn" id="devTrain" type="button">Lokales Trainingsfenster</button></div>
    <div class="fine" id="fine">MYNO AI kann Fehler machen. Prüfe wichtige Infos.</div>
   </div>
  </main>
@@ -158,12 +163,12 @@ body.snowy #snow{display:block;position:fixed;inset:0;width:100%;height:100%;z-i
  <div class="ctl"><label>Language / Sprache</label><select id="lang" class="btn" style="color:var(--tx)"></select></div>
   <div class="ctl"><label for="mynoMode">MYNO-Modus</label><select id="mynoMode" class="btn" style="color:var(--tx)"><option value="normal">Normal MYNO</option><option value="code">MYNO Code</option></select></div>
   <div class="ctl"><label for="effortSetting">Aufwand / Effort</label><select id="effortSetting" class="btn" style="color:var(--tx)"></select></div>
-  <div class="ctl" style="display:block"><h3>MYNO Colab-Verbindung</h3><p style="color:var(--mut);font-size:13px">URL und Token aus dem MYNO-Colab-Notebook einfügen. Ohne URL verwendet MYNO Ollama auf diesem PC.</p></div>
+  <div id="devColabControls" style="display:none"><div class="ctl" style="display:block"><h3>MYNO Colab-Verbindung</h3><p style="color:var(--mut);font-size:13px">URL und Token aus dem MYNO-Colab-Notebook einfügen. Ohne URL verwendet MYNO Ollama auf diesem PC.</p></div>
   <div class="ctl"><label for="colabUrl">Colab-Server-URL</label><input id="colabUrl" class="btn" type="url" placeholder="https://….trycloudflare.com" autocomplete="off"></div>
   <div class="ctl"><label for="colabToken">Colab-Zugriffstoken</label><input id="colabToken" class="btn" type="password" placeholder="Token aus dem Notebook" autocomplete="new-password"></div>
-  <div class="ctl"><button class="btn pr" id="colabConnect" type="button">Colab verbinden</button></div>
+  <div class="ctl"><button class="btn pr" id="colabConnect" type="button">Colab verbinden</button></div></div>
   <div class="ctl" hidden style="display:none"><h3>MYNO Models</h3><p id="modelHelp"></p><div id="modelMappings"></div><button class="btn" id="reloadProfiles" type="button">↻ Models</button></div>
-  <div class="ctl" id="trainControls" style="display:none"><button class="btn" id="trainModel" type="button">Modell erstellen / weitertrainieren</button></div>
+  <div class="ctl" id="trainControls" style="display:none;align-items:flex-start;flex-direction:column"><h3>Developer training</h3><p id="devHelp" style="color:var(--mut);font-size:13px;margin:0">Experimental: continue local checkpoints. Chat currently uses saved prompt/answer examples; checkpoint weights do not power free-form replies.</p><button class="btn" id="trainModel" type="button">Training öffnen</button></div>
   <div class="ctl" id="baseFallbackControl" style="display:none"><label for="baseFallback">Lokales Basismodell bei unbekannten Fragen</label><input id="baseFallback" type="checkbox" checked></div>
   <div class="ctl" hidden><label>KI-Quelle</label><select id="src" class="btn" style="color:var(--tx)"><option value="auto">Automatisch</option><option value="claude">Claude</option><option value="ollama">Ollama (lokal)</option></select></div>
   <div class="ctl" hidden><label>Ollama-Modell</label><div style="display:flex;gap:8px;flex:1;min-width:0"><input id="omodel" list="omodel-list" class="btn" style="flex:1;min-width:120px;color:var(--tx)" placeholder="automatisch"><datalist id="omodel-list"></datalist><button class="btn" type="button" id="omrefresh">Modelle laden</button></div></div>
@@ -327,7 +332,7 @@ $('new').onclick=()=>{if(busy)return;cur=null;show();$('in').focus();if(innerWid
 $('tg').onclick=()=>$('side').classList.toggle('hide');
 $('update').onclick=async()=>{const b=$('update'),old=b.textContent;b.disabled=true;b.textContent=LANG==='de'?'Öffne …':'Opening …';try{const opened=await fetch('/updates/open',{method:'POST'});if(!opened.ok)throw new Error('GitHub konnte nicht geöffnet werden.');$('fine').textContent=LANG==='de'?'GitHub-Releases geöffnet. Dort kannst du die aktuelle Version herunterladen.':'GitHub releases opened. Download the latest version there.'}catch(e){$('fine').textContent=(LANG==='de'?'GitHub konnte nicht geöffnet werden: ':'Could not open GitHub: ')+(e.message||'Unknown error')}finally{b.disabled=false;b.textContent=old}};
 $('downloadLatest').onclick=async e=>{e.preventDefault();const a=$('downloadLatest');a.style.pointerEvents='none';try{const opened=await fetch('/updates/download',{method:'POST'});if(!opened.ok)throw new Error('Download konnte nicht geöffnet werden.');$('fine').textContent=LANG==='de'?'Der aktuelle MYNO-Download wurde im Browser geöffnet. Bei privatem GitHub-Repository bitte anmelden.':'The latest MYNO download was opened in your browser. Sign in if prompted for this private GitHub repository.'}catch(err){$('fine').textContent=(LANG==='de'?'Download konnte nicht geöffnet werden: ':'Could not open download: ')+(err.message||'Unknown error')}finally{a.style.pointerEvents=''}};
-var uname=store.get('nova.name')||'';function greet(){const de=LANG==='de';$('hi').textContent=(de?'Ho Ho Ho':'Ho ho ho')+(uname?', '+uname:'')+(de?', wie läuft’s?':', how are you?')}greet();
+var uname=store.get('nova.name')||'';function greet(){const t=LTXT();$('hi').textContent=t.ho+(uname?', '+uname:'')+', '+t.greeting}
 [['Schreiben','Hilf mir, einen Text zu schreiben: '],['Lernen','Erkläre mir einfach: '],['Code','Schreibe mir Code für: '],['Alltag','Gib mir einen Tipp für den Alltag: '],['Überrasche mich','Überrasche mich mit einer interessanten Frage und beantworte sie.']].forEach(([n,p])=>{
  const b=document.createElement('button');b.className='chip';b.textContent=n;b.onclick=()=>{$('in').value=p;$('in').focus();upd();if(!p.endsWith(': '))go()};$('chips').appendChild(b)});
 
@@ -359,6 +364,9 @@ function correctSavedCreatorReplies(){let changed=false;for(const c of chats){if
 correctSavedCreatorReplies();
 async function go(){
  const txt=$('in').value.trim()||(pend.length?'Beschreibe das Bild.':'');if(!txt||busy)return;
+ const command=txt.toLowerCase();
+ if(!pend.length&&command==='/myno-dev'){ const wasEnabled=devMode;$('in').value='';upd();await setDevMode(!devMode);if(!wasEnabled&&devMode)openColabControls();return }
+ if(!pend.length&&(command==='/myno-train'||command==='/myno-training')){ $('in').value='';upd();await openTraining();return }
  const creatorReply=pend.length?null:creatorReplyFor(txt);if(creatorReply){if(!cur){cur={title:txt.slice(0,40),msgs:[]};chats.unshift(cur)}cur.msgs.push({role:'user',content:txt,imgs:[]});$('in').value='';$('welcome').style.display='none';$('chips').style.display='none';$('msgs').style.display='block';bubble('user',txt,[]);bubble('assistant',creatorReply);cur.msgs.push({role:'assistant',content:creatorReply,sources:[]});persist();renderList();scrollEnd();return}
  let ai=null;try{ai=await getAI()}catch(e){}
  if(!ai){$('fine').textContent='Keine KI-Verbindung. Öffne die Seite über den claude.ai-Link oder wähle in den Einstellungen Ollama.';return}
@@ -590,6 +598,27 @@ async function getAI(){
  if(sampleFn)return sampleFn;
  return((src==='auto'||src==='claude')&&typeof claude==='undefined')?ollamaSample:null}
 const OWNER_PREVIEW=/*MYNO_OWNER_PREVIEW*/false;
+let devMode=OWNER_PREVIEW;
+async function setDevMode(enabled){
+ try{
+  const r=await fetch(enabled?'/dev/mode/on':'/dev/mode/off',{method:'POST',cache:'no-store'});
+  if(!r.ok)throw new Error('HTTP '+r.status);
+  const state=await r.json();devMode=!!state.enabled;
+  await refreshLocalProfiles();
+  $('fine').textContent=devMode?(LANG==='de'?'Dev-Modus aktiv. /myno-train öffnet das Training.':'Developer mode on. /myno-train opens training.'):(LANG==='de'?'Dev-Modus ausgeschaltet.':'Developer mode off.');
+ }catch(e){$('fine').textContent=LANG==='de'?'Dev-Modus konnte nicht geändert werden.':'Could not change developer mode.'}
+}
+async function openTraining(){
+ if(!devMode){$('fine').textContent=LANG==='de'?'Aktiviere zuerst den Dev-Modus mit /myno-dev.':'Enable developer mode first with /myno-dev.';return}
+ try{const r=await fetch('/models/train-dialog',{method:'POST',cache:'no-store'});if(!r.ok)throw new Error('HTTP '+r.status);await refreshLocalProfiles()}
+ catch(e){$('fine').textContent=LANG==='de'?'Trainingsdialog konnte nicht geöffnet werden.':'Could not open the training dialog.'}
+}
+function openColabControls(){
+ if(!devMode){$('fine').textContent=LANG==='de'?'Aktiviere zuerst den Dev-Modus mit /myno-dev.':'Enable developer mode first with /myno-dev.';return}
+ fetch('/dev/colab/open',{method:'POST'}).catch(()=>{});
+ $('ov').classList.add('on');if(innerWidth<=760)$('side').classList.add('hide');
+ requestAnimationFrame(()=>{$('devColabControls').scrollIntoView({behavior:'smooth',block:'start'});$('colabUrl').focus({preventScroll:true})});
+}
 const MYNO_PROFILES=[
  {id:'1.1',mode:'normal',premium:false},{id:'1.2',mode:'normal',premium:false},
  {id:'1.5',mode:'code',premium:false},{id:'1.9',mode:'normal',premium:true},
@@ -604,11 +633,11 @@ const EFFORTS=[
 ];
 let installedModels=[],localProfiles=[];
 function profileList(){
- const built=MYNO_PROFILES.filter(p=>!p.premium||OWNER_PREVIEW);
- const custom=OWNER_PREVIEW?localProfiles.filter(id=>/^custom-(normal|code)-[A-Za-z0-9][A-Za-z0-9_-]{0,30}$/.test(id)).map(id=>({id,mode:id.startsWith('custom-code-')?'code':'normal',premium:true,custom:true})):[];
+ const built=MYNO_PROFILES.filter(p=>!p.premium||devMode);
+ const custom=devMode?localProfiles.filter(id=>/^custom-(normal|code)-[A-Za-z0-9][A-Za-z0-9_-]{0,30}$/.test(id)).map(id=>({id,mode:id.startsWith('custom-code-')?'code':'normal',premium:true,custom:true})):[];
  return [...built,...custom];
 }
-function profileName(p){return 'MYNO '+(p.mode==='code'?'Code ':'')+(p.custom?p.id.replace(/^custom-(normal|code)-/,''):p.id)+(p.premium?' · '+(p.custom?'Lokal':'Premium'):' · '+(LANG==='de'?'Kostenlos':'Free'))}
+function profileName(p){const t=LTXT();return 'MYNO '+(p.mode==='code'?'Code ':'')+(p.custom?p.id.replace(/^custom-(normal|code)-/,''):p.id)+(p.premium?' · '+(p.custom?(LANG==='de'?'Lokal':'Local'):t.premium):' · '+t.free)}
 function activeProfile(){
  const mode=store.get('myno.mode')==='code'?'code':'normal';
  const selected=store.get('myno.profile.'+mode);
@@ -631,18 +660,26 @@ function profileBackend(p){
  return (p.mode==='code'&&code)||((installedModels.includes(legacy)&&legacy)||installedModels[0]||'');
 }
 function renderModelControls(){
- $('trainControls').style.display='none';
- $('baseFallbackControl').style.display=OWNER_PREVIEW?'flex':'none';
+ $('holidaySong').textContent=($('holidayAudio').paused?'▶　':'❚❚　')+($('holidayAudio').paused?LTXT().play:LTXT().pause);
+ $('holidaySong').title=$('holidayAudio').paused?LTXT().play:LTXT().pause;
+ $('devPanel').hidden=!devMode;
+ $('devPanelTitle').textContent=LTXT().dev;
+ $('devColab').textContent=LTXT().colab;
+ $('devTrain').textContent=LTXT().training;
+ $('devColabControls').style.display=devMode?'block':'none';
+ $('trainControls').style.display=devMode?'flex':'none';
+ $('baseFallbackControl').style.display=devMode?'flex':'none';
  $('baseFallback').checked=store.get('myno.baseFallback')!=='false';
  $('baseFallback').onchange=()=>store.set('myno.baseFallback',String($('baseFallback').checked));
  document.querySelector('label[for="baseFallback"]').textContent=LANG==='de'?'Lokales Basismodell bei unbekannten Fragen':'Use local base model for unknown questions';
- $('trainModel').textContent=LANG==='de'?'Modell erstellen / weitertrainieren':'Create / continue training a model';
+ $('trainModel').textContent=LANG==='de'?'Lokales Training öffnen':'Open local training';
+ $('devHelp').textContent=LANG==='de'?'Experimentell: lokale Checkpoints fortsetzen. Im Chat nutzt MYNO derzeit gespeicherte Prompt/Antwort-Beispiele; die Checkpoint-Gewichte erzeugen keine freien Antworten.':'Experimental: resume local checkpoints. In chat, MYNO currently uses saved prompt/answer examples; checkpoint weights do not generate free-form replies.';
  const picker=$('profilePicker'),active=activeProfile();picker.replaceChildren();
  for(const p of profileList()){const o=document.createElement('option');o.value=p.id;o.textContent=profileName(p);picker.appendChild(o)}
  picker.value=active.id;
  picker.onchange=()=>{const p=profileList().find(x=>x.id===picker.value);if(!p)return;store.set('myno.mode',p.mode);store.set('myno.profile.'+p.mode,p.id);$('mynoMode').value=p.mode;renderModelControls();setLang(LANG,false)};
  for(const id of ['effortPicker','effortSetting']){
-  const el=$(id);el.replaceChildren();for(const e of EFFORTS){const o=document.createElement('option');o.value=e.id;o.textContent=(LANG==='de'?'Aufwand: ':'Effort: ')+(LANG==='de'?e.de:e.en);el.appendChild(o)}
+  const el=$(id);el.replaceChildren();EFFORTS.forEach((e,i)=>{const o=document.createElement('option');o.value=e.id;o.textContent=(LANG==='de'?'Aufwand: ':LANG==='en'?'Effort: ':'')+LTXT().effort[i];el.appendChild(o)});
   el.value=effortValue().id;el.onchange=()=>{store.set('myno.effort',el.value);renderModelControls()};
  }
  $('modelHelp').textContent=LANG==='de'?'Die MYNO-Namen sind Profile. Ordne jedem Profil ein installiertes Modell zu. Ohne Zuordnung wird ein vorhandenes Modell automatisch gewählt.':'MYNO names are profiles. Assign an installed model to each profile. Without an assignment, an installed model is selected automatically.';
@@ -741,17 +778,47 @@ $('colabConnect').onclick=async()=>{
  finally{button.disabled=false;button.textContent=old}
 };
 const EN={'MYNO-Modus':'MYNO mode','↓　Neueste Version herunterladen':'↓　Download latest version','Neuer Chat':'New chat','Hintergrund ändern':'Change background','Bildstudio':'Image Studio','MYNO Bildstudio':'MYNO Image Studio','Erstelle ein neues Bild oder bearbeite ein eigenes Bild mit lokaler Stable Diffusion.':'Create a new image or edit one locally with Stable Diffusion.','Was soll auf dem Bild zu sehen sein?':'What should the image show?','Zum Beispiel: Ein leuchtender blauer Orb in einem dunklen Sternenhimmel, digitales Artwork':'Example: a glowing blue orb in a dark star field, digital artwork','Was soll vermieden werden? (optional)':'What should be avoided? (optional)','Unscharf, Text, Wasserzeichen …':'Blurry, text, watermark …','ComfyUI-Modell':'ComfyUI model','Modell suchen …':'Loading models …','Modelle neu laden':'Refresh models','Format':'Size','Qualitätsschritte':'Quality steps','4 · schneller':'4 · faster','6 · Standard':'6 · standard','8 · mehr Details':'8 · more detail','Eigenes Bild als Vorlage (optional)':'Use your own image as a starting point (optional)','Bild auswählen':'Choose image','Entfernen':'Remove','Änderungsstärke:':'Edit strength:','Dein erzeugtes Bild erscheint hier.':'Your generated image will appear here.','Suche den lokalen Bildgenerator …':'Looking for the local image generator …','Verbunden · lokales Modell bereit':'Connected · local model ready','Lokaler Stable-Diffusion-Dienst fehlt oder läuft nicht.':'The local Stable Diffusion service is missing or stopped.','Prüfe Stable-Diffusion-Verbindung …':'Checking Stable Diffusion connection …','Vorlage geladen · MYNO bearbeitet das Bild mit Stable Diffusion.':'Image loaded · MYNO will edit it with Stable Diffusion.','Das Bild konnte nicht geöffnet werden.':'Could not open that image.','Schreib zuerst, was auf dem Bild zu sehen sein soll.':'Describe the image first.','Erstelle …':'Generating …','Stable Diffusion erstellt dein Bild lokal …':'Stable Diffusion is creating your image locally …','Fertig · das Bild wurde auf diesem PC erstellt.':'Done · the image was created on this PC.','Bildgenerator nicht erreichbar: ':'Image generator unavailable: ','Bild erstellen':'Generate image','Bild speichern':'Save image','Schließen':'Close','Letzte':'Recent','Dein Name':'Your name','Klicken zum Ändern':'Click to change','MYNO AI kann Fehler machen. Prüfe wichtige Infos.':'MYNO AI can make mistakes. Check important info.','Beenden':'End','Bereit':'Ready','Wähle ein Motiv, eine Farbe oder dein eigenes Bild.':'Pick a theme, a color or your own image.','Eigene Farbe':'Custom color','Eigenes Bild':'Own image','Bild hochladen…':'Upload image…','Abdunkeln':'Darken','KI-Quelle':'AI source','Automatisch':'Automatic','Ollama-Modell':'Ollama model','Roblox Studio verbinden':'Connect Roblox Studio','Zurücksetzen':'Reset','Fertig':'Done','Namen ändern':'Change name','Seitenleiste':'Sidebar','Hintergrund':'Background','Wie kann ich dir heute helfen?':'How can I help you today?','Bild hinzufügen':'Add image','Sprachchat':'Voice chat','MYNO dunkel':'MYNO Dark','Modelle laden':'Load models','Nach Updates suchen':'Check for updates','Sprache in Text diktieren':'Dictate speech to text','Senden':'Send','Stimme':'Voice','Tempo':'Speed','…or tippe hier deine Frage':'…or type your question here'};
+const UI_BY_LANG={
+ 'nl':{'MYNO-Modus':'MYNO-modus','Neuer Chat':'Nieuwe chat','Hintergrund ändern':'Achtergrond wijzigen','Wie kann ich dir heute helfen?':'Hoe kan ik je vandaag helpen?','Bild hinzufügen':'Afbeelding toevoegen','Sprachchat':'Spraakchat','Nach Updates suchen':'Controleren op updates','↓　Neueste Version herunterladen':'↓　Nieuwste versie downloaden','Fertig':'Klaar','Zurücksetzen':'Opnieuw instellen','Senden':'Verzenden','Bild erstellen':'Afbeelding maken','Bild speichern':'Afbeelding opslaan','Schließen':'Sluiten','Stimme':'Stem','Tempo':'Spreeksnelheid','MYNO dunkel':'MYNO Donker'},
+ 'nl-BE':{'MYNO-Modus':'MYNO-modus','Neuer Chat':'Nieuwe chat','Hintergrund ändern':'Achtergrond wijzigen','Wie kann ich dir heute helfen?':'Hoe kan ik je vandaag helpen?','Bild hinzufügen':'Afbeelding toevoegen','Sprachchat':'Spraakchat','Nach Updates suchen':'Controleren op updates','↓　Neueste Version herunterladen':'↓　Nieuwste versie downloaden','Fertig':'Klaar','Zurücksetzen':'Opnieuw instellen','Senden':'Verzenden','Bild erstellen':'Afbeelding maken','Bild speichern':'Afbeelding opslaan','Schließen':'Sluiten','Stimme':'Stem','Tempo':'Spreeksnelheid','MYNO dunkel':'MYNO Donker'},
+ 'fr':{'MYNO-Modus':'Mode MYNO','Neuer Chat':'Nouveau chat','Hintergrund ändern':'Changer le fond','Wie kann ich dir heute helfen?':'Comment puis-je t’aider aujourd’hui ?','Bild hinzufügen':'Ajouter une image','Sprachchat':'Conversation vocale','Nach Updates suchen':'Rechercher les mises à jour','↓　Neueste Version herunterladen':'↓　Télécharger la dernière version','Fertig':'Terminé','Zurücksetzen':'Réinitialiser','Senden':'Envoyer','Bild erstellen':'Créer une image','Bild speichern':'Enregistrer l’image','Schließen':'Fermer','Stimme':'Voix','Tempo':'Vitesse de parole','MYNO dunkel':'MYNO sombre'},
+ 'it':{'MYNO-Modus':'Modalità MYNO','Neuer Chat':'Nuova chat','Hintergrund ändern':'Cambia sfondo','Wie kann ich dir heute helfen?':'Come posso aiutarti oggi?','Bild hinzufügen':'Aggiungi immagine','Sprachchat':'Chat vocale','Nach Updates suchen':'Cerca aggiornamenti','↓　Neueste Version herunterladen':'↓　Scarica la versione più recente','Fertig':'Fatto','Zurücksetzen':'Ripristina','Senden':'Invia','Bild erstellen':'Crea immagine','Bild speichern':'Salva immagine','Schließen':'Chiudi','Stimme':'Voce','Tempo':'Velocità voce','MYNO dunkel':'MYNO scuro'},
+ 'pl':{'MYNO-Modus':'Tryb MYNO','Neuer Chat':'Nowy czat','Hintergrund ändern':'Zmień tło','Wie kann ich dir heute helfen?':'W czym mogę dziś pomóc?','Bild hinzufügen':'Dodaj obraz','Sprachchat':'Rozmowa głosowa','Nach Updates suchen':'Sprawdź aktualizacje','↓　Neueste Version herunterladen':'↓　Pobierz najnowszą wersję','Fertig':'Gotowe','Zurücksetzen':'Resetuj','Senden':'Wyślij','Bild erstellen':'Utwórz obraz','Bild speichern':'Zapisz obraz','Schließen':'Zamknij','Stimme':'Głos','Tempo':'Szybkość mowy','MYNO dunkel':'Ciemny MYNO'},
+ 'es':{'MYNO-Modus':'Modo MYNO','Neuer Chat':'Nuevo chat','Hintergrund ändern':'Cambiar fondo','Wie kann ich dir heute helfen?':'¿Cómo puedo ayudarte hoy?','Bild hinzufügen':'Añadir imagen','Sprachchat':'Chat de voz','Nach Updates suchen':'Buscar actualizaciones','↓　Neueste Version herunterladen':'↓　Descargar la última versión','Fertig':'Listo','Zurücksetzen':'Restablecer','Senden':'Enviar','Bild erstellen':'Crear imagen','Bild speichern':'Guardar imagen','Schließen':'Cerrar','Stimme':'Voz','Tempo':'Velocidad de voz','MYNO dunkel':'MYNO oscuro'},
+ 'ru':{'MYNO-Modus':'Режим MYNO','Neuer Chat':'Новый чат','Hintergrund ändern':'Изменить фон','Wie kann ich dir heute helfen?':'Чем я могу помочь сегодня?','Bild hinzufügen':'Добавить изображение','Sprachchat':'Голосовой чат','Nach Updates suchen':'Проверить обновления','↓　Neueste Version herunterladen':'↓　Скачать последнюю версию','Fertig':'Готово','Zurücksetzen':'Сбросить','Senden':'Отправить','Bild erstellen':'Создать изображение','Bild speichern':'Сохранить изображение','Schließen':'Закрыть','Stimme':'Голос','Tempo':'Скорость речи','MYNO dunkel':'Тёмная MYNO'},
+ 'uk':{'MYNO-Modus':'Режим MYNO','Neuer Chat':'Новий чат','Hintergrund ändern':'Змінити тло','Wie kann ich dir heute helfen?':'Чим я можу допомогти сьогодні?','Bild hinzufügen':'Додати зображення','Sprachchat':'Голосовий чат','Nach Updates suchen':'Перевірити оновлення','↓　Neueste Version herunterladen':'↓　Завантажити останню версію','Fertig':'Готово','Zurücksetzen':'Скинути','Senden':'Надіслати','Bild erstellen':'Створити зображення','Bild speichern':'Зберегти зображення','Schließen':'Закрити','Stimme':'Голос','Tempo':'Швидкість мовлення','MYNO dunkel':'Темна MYNO'},
+ 'tr':{'MYNO-Modus':'MYNO modu','Neuer Chat':'Yeni sohbet','Hintergrund ändern':'Arka planı değiştir','Wie kann ich dir heute helfen?':'Bugün sana nasıl yardımcı olabilirim?','Bild hinzufügen':'Görsel ekle','Sprachchat':'Sesli sohbet','Nach Updates suchen':'Güncellemeleri denetle','↓　Neueste Version herunterladen':'↓　En son sürümü indir','Fertig':'Bitti','Zurücksetzen':'Sıfırla','Senden':'Gönder','Bild erstellen':'Görsel oluştur','Bild speichern':'Görseli kaydet','Schließen':'Kapat','Stimme':'Ses','Tempo':'Konuşma hızı','MYNO dunkel':'Koyu MYNO'},
+ 'el':{'MYNO-Modus':'Λειτουργία MYNO','Neuer Chat':'Νέα συνομιλία','Hintergrund ändern':'Αλλαγή φόντου','Wie kann ich dir heute helfen?':'Πώς μπορώ να σε βοηθήσω σήμερα;','Bild hinzufügen':'Προσθήκη εικόνας','Sprachchat':'Φωνητική συνομιλία','Nach Updates suchen':'Έλεγχος για ενημερώσεις','↓　Neueste Version herunterladen':'↓　Λήψη της πιο πρόσφατης έκδοσης','Fertig':'Τέλος','Zurücksetzen':'Επαναφορά','Senden':'Αποστολή','Bild erstellen':'Δημιουργία εικόνας','Bild speichern':'Αποθήκευση εικόνας','Schließen':'Κλείσιμο','Stimme':'Φωνή','Tempo':'Ταχύτητα ομιλίας','MYNO dunkel':'Σκούρο MYNO'}
+};
+const LOCALE={
+ en:{ho:'Ho ho ho',greeting:'how are you?',free:'Free',premium:'Premium',write:'Write',learn:'Learn',code:'Code',daily:'Daily life',surprise:'Surprise me',effort:['Low','Medium','High','Very high','Maximum'],normalDesc:'Writing, learning and everyday help',codeDesc:'Programming and projects',dev:'MYNO Developer tools',colab:'Open Colab & test parameters',training:'Local training window',play:'Christmas song',pause:'Pause song'},
+ de:{ho:'Ho Ho Ho',greeting:'wie läuft’s?',free:'Kostenlos',premium:'Premium',write:'Schreiben',learn:'Lernen',code:'Code',daily:'Alltag',surprise:'Überrasche mich',effort:['Niedrig','Mittel','Hoch','Extrem hoch','Maximal'],normalDesc:'Schreiben, Lernen und Alltag',codeDesc:'Programmieren und Projekte',dev:'MYNO Entwicklerbereich',colab:'Colab öffnen & Parameter testen',training:'Lokales Trainingsfenster',play:'Weihnachtssong',pause:'Song pausieren'},
+ fr:{ho:'Ho ho ho',greeting:'comment ça va ?',free:'Gratuit',premium:'Premium',write:'Écrire',learn:'Apprendre',code:'Code',daily:'Quotidien',surprise:'Surprends-moi',effort:['Faible','Moyen','Élevé','Très élevé','Maximum'],normalDesc:'Écriture, apprentissage et quotidien',codeDesc:'Programmation et projets',dev:'Outils développeur MYNO',colab:'Ouvrir Colab et tester',training:'Entraînement local',play:'Chanson de Noël',pause:'Mettre en pause'},
+ it:{ho:'Ho ho ho',greeting:'come va?',free:'Gratis',premium:'Premium',write:'Scrittura',learn:'Impara',code:'Codice',daily:'Quotidiano',surprise:'Sorprendimi',effort:['Basso','Medio','Alto','Molto alto','Massimo'],normalDesc:'Scrittura, apprendimento e quotidianità',codeDesc:'Programmazione e progetti',dev:'Strumenti sviluppatore MYNO',colab:'Apri Colab e prova',training:'Training locale',play:'Canzone di Natale',pause:'Metti in pausa'},
+ nl:{ho:'Ho ho ho',greeting:'hoe gaat het?',free:'Gratis',premium:'Premium',write:'Schrijven',learn:'Leren',code:'Code',daily:'Dagelijks',surprise:'Verras me',effort:['Laag','Gemiddeld','Hoog','Zeer hoog','Maximaal'],normalDesc:'Schrijven, leren en dagelijks gebruik',codeDesc:'Programmeren en projecten',dev:'MYNO ontwikkelaarstools',colab:'Colab openen en testen',training:'Lokaal trainingsvenster',play:'Kerstlied',pause:'Pauzeren'},
+ pl:{ho:'Ho ho ho',greeting:'jak leci?',free:'Bezpłatny',premium:'Premium',write:'Pisanie',learn:'Nauka',code:'Kod',daily:'Na co dzień',surprise:'Zaskocz mnie',effort:['Niski','Średni','Wysoki','Bardzo wysoki','Maksymalny'],normalDesc:'Pisanie, nauka i codzienne sprawy',codeDesc:'Programowanie i projekty',dev:'Narzędzia programistyczne MYNO',colab:'Otwórz Colab i testuj',training:'Trening lokalny',play:'Piosenka świąteczna',pause:'Wstrzymaj'},
+ es:{ho:'Jo, jo, jo',greeting:'¿cómo va todo?',free:'Gratis',premium:'Premium',write:'Escribir',learn:'Aprender',code:'Código',daily:'Día a día',surprise:'Sorpréndeme',effort:['Bajo','Medio','Alto','Muy alto','Máximo'],normalDesc:'Escritura, aprendizaje y tareas diarias',codeDesc:'Programación y proyectos',dev:'Herramientas de desarrollo MYNO',colab:'Abrir Colab y probar',training:'Entrenamiento local',play:'Canción navideña',pause:'Pausar canción'},
+ ru:{ho:'Хо-хо-хо',greeting:'как дела?',free:'Бесплатно',premium:'Премиум',write:'Письмо',learn:'Обучение',code:'Код',daily:'На каждый день',surprise:'Удиви меня',effort:['Низкий','Средний','Высокий','Очень высокий','Максимальный'],normalDesc:'Тексты, обучение и повседневные задачи',codeDesc:'Программирование и проекты',dev:'Инструменты разработчика MYNO',colab:'Открыть Colab и проверить',training:'Локальное обучение',play:'Рождественская песня',pause:'Пауза'},
+ uk:{ho:'Хо-хо-хо',greeting:'як справи?',free:'Безкоштовно',premium:'Преміум',write:'Письмо',learn:'Навчання',code:'Код',daily:'Щоденні справи',surprise:'Здивуй мене',effort:['Низький','Середній','Високий','Дуже високий','Максимальний'],normalDesc:'Тексти, навчання та щоденні справи',codeDesc:'Програмування та проєкти',dev:'Інструменти розробника MYNO',colab:'Відкрити Colab і перевірити',training:'Локальне навчання',play:'Різдвяна пісня',pause:'Пауза'},
+ tr:{ho:'Ho ho ho',greeting:'nasıl gidiyor?',free:'Ücretsiz',premium:'Premium',write:'Yazma',learn:'Öğrenme',code:'Kod',daily:'Günlük yaşam',surprise:'Beni şaşırt',effort:['Düşük','Orta','Yüksek','Çok yüksek','Maksimum'],normalDesc:'Yazma, öğrenme ve günlük yardım',codeDesc:'Programlama ve projeler',dev:'MYNO geliştirici araçları',colab:'Colab’ı aç ve dene',training:'Yerel eğitim',play:'Noel şarkısı',pause:'Şarkıyı duraklat'},
+ el:{ho:'Χο χο χο',greeting:'τι νέα;',free:'Δωρεάν',premium:'Premium',write:'Γράψιμο',learn:'Μάθηση',code:'Κώδικας',daily:'Καθημερινότητα',surprise:'Έκπληξέ με',effort:['Χαμηλό','Μεσαίο','Υψηλό','Πολύ υψηλό','Μέγιστο'],normalDesc:'Γράψιμο, μάθηση και καθημερινή βοήθεια',codeDesc:'Προγραμματισμός και έργα',dev:'Εργαλεία προγραμματιστή MYNO',colab:'Άνοιγμα Colab και δοκιμή',training:'Τοπική εκπαίδευση',play:'Χριστουγεννιάτικο τραγούδι',pause:'Παύση'},
+ 'nl-BE':null
+};
+LOCALE['nl-BE']=LOCALE.nl;
+const LTXT=()=>LOCALE[LANG]||LOCALE.en;
 const orig=new WeakMap(),LBLS={de:{idle:'Bereit',listening:'Ich höre zu …',thinking:'Ich denke nach …',speaking:'MYNO AI spricht …'},en:{idle:'Ready',listening:'Listening …',thinking:'Thinking …',speaking:'MYNO AI is speaking …'}};
 function applyI18n(){
- const en=LANG!=='de';
+ const en=LANG!=='de',dict=LANG==='de'?null:LANG==='en'?EN:{...EN,...(UI_BY_LANG[LANG]||{})};
  ['side','top','dock','ov','vo','imStudio'].forEach(id=>{
   const w=document.createTreeWalker($(id),NodeFilter.SHOW_TEXT);let n;
-  while(n=w.nextNode()){if(n.parentElement.closest('#list'))continue;const s=orig.has(n)?orig.get(n):n.nodeValue,k=s.trim();if(EN[k]){orig.set(n,s);n.nodeValue=en?s.replace(k,EN[k]):s}}});
- document.querySelectorAll('[placeholder],[title]').forEach(el=>{for(const a of['placeholder','title']){if(!el.hasAttribute(a))continue;const k='o'+a;if(!(k in el.dataset))el.dataset[k]=el.getAttribute(a);const o=el.dataset[k];if(EN[o])el.setAttribute(a,en?EN[o]:o)}});
- Object.assign(LBL,en?LBLS.en:LBLS.de);if(typeof vstate!=='undefined')setState(vstate)}
+  while(n=w.nextNode()){if(n.parentElement.closest('#list'))continue;const s=orig.has(n)?orig.get(n):n.nodeValue,k=s.trim();if(dict&&dict[k]){orig.set(n,s);n.nodeValue=s.replace(k,dict[k])}else if(!en&&orig.has(n)){n.nodeValue=orig.get(n)}}});
+ document.querySelectorAll('[placeholder],[title]').forEach(el=>{for(const a of['placeholder','title']){if(!el.hasAttribute(a))continue;const k='o'+a;if(!(k in el.dataset))el.dataset[k]=el.getAttribute(a);const o=el.dataset[k];if(dict&&dict[o])el.setAttribute(a,dict[o]);else if(!en)el.setAttribute(a,o)}});
+ Object.assign(LBL,LANG==='de'?LBLS.de:LBLS.en);if(typeof vstate!=='undefined')setState(vstate)}
 function buildChips(){
- const de=LANG==='de',c=$('chips');c.innerHTML='';
- (de?[['Schreiben','Hilf mir, einen Text zu schreiben: '],['Lernen','Erkläre mir einfach: '],['Code','Schreibe mir Code für: '],['Alltag','Gib mir einen Tipp für den Alltag: '],['Überrasche mich','Überrasche mich mit einer interessanten Frage und beantworte sie.']]:[['Write','Help me write a text: '],['Learn','Explain simply: '],['Code','Write code for: '],['Daily life','Give me a tip for everyday life: '],['Surprise me','Surprise me with an interesting question and answer it.']]).forEach(([n,p])=>{
+ const t=LTXT(),c=$('chips');c.innerHTML='';
+ const prompts={de:['Hilf mir, einen Text zu schreiben: ','Erkläre mir einfach: ','Schreibe mir Code für: ','Gib mir einen Tipp für den Alltag: ','Überrasche mich mit einer interessanten Frage und beantworte sie.'],en:['Help me write a text: ','Explain simply: ','Write code for: ','Give me a tip for everyday life: ','Surprise me with an interesting question and answer it.'],fr:['Aide-moi à rédiger un texte : ','Explique simplement : ','Écris du code pour : ','Donne-moi un conseil pratique : ','Surprends-moi avec une question intéressante et sa réponse.'],it:['Aiutami a scrivere un testo: ','Spiega in modo semplice: ','Scrivi codice per: ','Dammi un consiglio pratico: ','Sorprendimi con una domanda interessante e la sua risposta.'],nl:['Help me een tekst te schrijven: ','Leg eenvoudig uit: ','Schrijf code voor: ','Geef me een tip voor dagelijks gebruik: ','Verras me met een interessante vraag en antwoord.'],pl:['Pomóż mi napisać tekst: ','Wyjaśnij prosto: ','Napisz kod do: ','Podaj mi codzienną wskazówkę: ','Zaskocz mnie ciekawym pytaniem i odpowiedzią.'],es:['Ayúdame a escribir un texto: ','Explícalo de forma sencilla: ','Escribe código para: ','Dame un consejo práctico: ','Sorpréndeme con una pregunta interesante y su respuesta.'],ru:['Помоги написать текст: ','Объясни просто: ','Напиши код для: ','Дай практический совет: ','Удиви меня интересным вопросом и ответом.'],uk:['Допоможи написати текст: ','Поясни просто: ','Напиши код для: ','Дай практичну пораду: ','Здивуй мене цікавим запитанням і відповіддю.'],tr:['Bir metin yazmama yardım et: ','Basitçe açıkla: ','Şunun için kod yaz: ','Günlük yaşam için bir öneri ver: ','İlginç bir soru ve yanıtıyla beni şaşırt.'],el:['Βοήθησέ με να γράψω ένα κείμενο: ','Εξήγησέ το απλά: ','Γράψε κώδικα για: ','Δώσε μου μια καθημερινή συμβουλή: ','Έκπληξέ με με μια ενδιαφέρουσα ερώτηση και απάντηση.']};
+ const labels=[t.write,t.learn,t.code,t.daily,t.surprise],p=prompts[LANG]||prompts[LANG.split('-')[0]]||prompts.en;
+ labels.map((n,i)=>[n,p[i]]).forEach(([n,p])=>{
   const b=document.createElement('button');b.className='chip';b.textContent=n;b.onclick=()=>{$('in').value=p;$('in').focus();upd();if(!p.endsWith(': '))go()};c.appendChild(b)})}
 async function dateContextText(){
  const unavailable=LANG==='de'?'Aktuelle Internetzeit nicht verfügbar. Erfinde keine aktuelle Uhrzeit.':'Current internet time is unavailable. Do not invent the current time.';
@@ -777,7 +844,11 @@ function modeInstruction(){if(store.get('myno.mode')==='code')return LANG==='de'
 LANGS.forEach(x=>{const o=document.createElement('option');o.value=x.c;o.textContent=x.n;$('lang').appendChild(o);const b=document.createElement('button');b.textContent=x.n;b.onclick=()=>{setLang(x.c,true);$('fr').classList.remove('on')};$('frg').appendChild(b)});
 $('lang').onchange=e=>setLang(e.target.value,true);
 $('reloadProfiles').onclick=()=>{refreshOllamaModels();refreshLocalProfiles()};
-$('trainModel').onclick=async()=>{try{await fetch('/models/train-dialog',{method:'POST'})}finally{await refreshLocalProfiles()}};
+$('trainModel').onclick=openTraining;
+$('devColab').onclick=openColabControls;
+$('devTrain').onclick=openTraining;
+$('holidaySong').onclick=async()=>{const audio=$('holidayAudio'),button=$('holidaySong');if(audio.paused){try{await audio.play();button.textContent=LANG==='de'?'❚❚　Song pausieren':'❚❚　Pause song';button.title=button.textContent}catch(e){button.textContent=LANG==='de'?'Song konnte nicht gestartet werden':'Could not start song'}}else{audio.pause();button.textContent=LANG==='de'?'▶　Weihnachtssong':'▶　Christmas song'}};
+$('holidayAudio').onended=()=>{$('holidaySong').textContent=LANG==='de'?'▶　Weihnachtssong':'▶　Christmas song'};
 $('frimg').src=document.querySelector('#welcome .hero img').src;
 applyBg();show();setLang(LANG,false);if(ollamaCfg().remote)refreshOllamaModels();else fetch('/ollama/start',{method:'POST'}).then(refreshOllamaModels).catch(()=>refreshOllamaModels());refreshLocalProfiles();if(firstRun)$('fr').classList.add('on');
 if(innerWidth<=760)$('side').classList.add('hide');
@@ -853,11 +924,22 @@ document.body.classList.add('holiday');
   b.textContent=label+(selected?' ✓':'');if(detail){const s=document.createElement('small');s.textContent=detail;b.append(s)}
   b.onclick=()=>{action();close();sync()};return b;
  }
+ function modelDetail(p){
+  const t=LTXT();
+  if(p.custom)return LANG==='de'?'Eigenes lokales Trainingsprofil':LANG==='en'?'Custom local training profile':t.training;
+  const details={
+   '1.1':t.free+' · '+t.normalDesc,
+   '1.2':t.free+' · '+t.normalDesc,
+   '1.5':t.free+' · '+t.codeDesc,
+   '1.9':t.premium+' · '+t.normalDesc,
+   '1.6':t.premium+' · '+t.codeDesc
+  };return details[p.id]||'';
+ }
  function sync(){
   const current=$('mynoMode').value, active=activeProfile(), effort=effortValue();
   $('modeButton').textContent=(current==='code'?'MYNO CODE':'MYNO AI')+' ▾';
   const mm=$('modeMenu');mm.replaceChildren();
-  for(const [id,name,desc] of [['normal','MYNO AI',de()?'Schreiben, Lernen und Alltag':'Writing, learning and everyday help'],['code','MYNO CODE',de()?'Programmieren und Projekte':'Programming and projects']]){
+ for(const [id,name,desc] of [['normal','MYNO AI',LTXT().normalDesc],['code','MYNO CODE',LTXT().codeDesc]]){
    mm.append(option(name,desc,current===id,()=>{$('mynoMode').value=id;$('mynoMode').onchange()}));
   }
   $('modelButton').textContent=(current==='code'?'MYNO Code ':'MYNO ')+(active.custom?active.id.replace(/^custom-(normal|code)-/,''):active.id)+' ▾';
@@ -866,7 +948,7 @@ document.body.classList.add('holiday');
   $('effortButton').title=de()?'Aufwand auswählen':'Select effort';
   const opts=$('modelOptions');opts.replaceChildren();
   for(const p of profileList().filter(p=>p.mode===current)){
-   opts.append(option(profileName(p),null,p.id===active.id,()=>{$('profilePicker').value=p.id;$('profilePicker').onchange()}));
+   opts.append(option(profileName(p),modelDetail(p),p.id===active.id,()=>{$('profilePicker').value=p.id;$('profilePicker').onchange()}));
   }
   $('effortLabel').textContent=(de()?'Aufwand: ':'Effort: ')+(de()?effort.de:effort.en);
   $('effortRange').setAttribute('aria-label',de()?'Aufwand':'Effort');

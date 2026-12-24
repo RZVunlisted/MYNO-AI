@@ -33,12 +33,25 @@ internal sealed class ModelTrainingDialog : Form
             using var target = File.Create(Path.Combine(training, file));
             resource.CopyTo(target);
         }
-        data.Text = Path.Combine(training, "general.jsonl");
+        string generalData = Path.Combine(training, "general.jsonl");
+        string codeData = Path.Combine(training, "code.jsonl");
+        data.Text = generalData;
         name.Items.AddRange(["1.9", "1.6"]);
         name.Text = "1.9";
         mode.Items.AddRange(["Normal", "Code"]);
         mode.SelectedIndex = 0;
-        var layout = new TableLayoutPanel { Dock = DockStyle.Fill, Padding = new Padding(12), ColumnCount = 3, RowCount = 8 };
+        name.SelectedIndexChanged += (_, _) =>
+        {
+            bool code = name.Text.Trim() == "1.6";
+            mode.SelectedIndex = code ? 1 : 0;
+            if (data.Text == generalData || data.Text == codeData) data.Text = code ? codeData : generalData;
+        };
+        mode.SelectedIndexChanged += (_, _) =>
+        {
+            if (data.Text == generalData || data.Text == codeData)
+                data.Text = mode.SelectedIndex == 1 ? codeData : generalData;
+        };
+        var layout = new TableLayoutPanel { Dock = DockStyle.Fill, Padding = new Padding(12), ColumnCount = 3, RowCount = 9 };
         layout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 115));
         layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         layout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 95));
@@ -60,10 +73,12 @@ internal sealed class ModelTrainingDialog : Form
         Row(3, "Modus", mode);
         Row(4, "Schritte", steps);
         layout.Controls.Add(resume, 1, 5);
-        layout.Controls.Add(start, 1, 6);
-        layout.Controls.Add(log, 0, 7); layout.SetColumnSpan(log, 3);
+        var note = new Label { Text = "Experimentell: der Chat nutzt gespeicherte Prompt/Antwort-Beispiele. Die trainierten Checkpoint-Gewichte erzeugen derzeit keine freien Antworten.", AutoSize = true, MaximumSize = new Size(600, 0), ForeColor = Color.DimGray };
+        layout.Controls.Add(note, 0, 6); layout.SetColumnSpan(note, 3);
+        layout.Controls.Add(start, 1, 7);
+        layout.Controls.Add(log, 0, 8); layout.SetColumnSpan(log, 3);
         layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-        for (int i = 1; i < 7; i++) layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        for (int i = 1; i < 8; i++) layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         Controls.Add(layout);
         start.Click += async (_, _) => await TrainAsync(training);

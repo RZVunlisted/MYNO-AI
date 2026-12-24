@@ -84,6 +84,7 @@ internal sealed class NovaWindow : Form
             var profileFolder = Path.Combine(appFolder, "WebView2");
             var htmlPath = Path.Combine(appFolder, "nova-chat.html");
             var helperPath = Path.Combine(appFolder, "supertonic-helper.js");
+            var holidaySongPath = Path.Combine(appFolder, "cozy-winter-wonderland.mp3");
             var ttsAssetsFolder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MYNO", "supertonic-3");
             Directory.CreateDirectory(appFolder);
             workspaceConfigPath = Path.Combine(appFolder, "workspace.txt");
@@ -106,7 +107,14 @@ internal sealed class NovaWindow : Form
                 await resource.CopyToAsync(output);
             }
 
-            StartLocalContentServer(htmlPath, helperPath, ttsAssetsFolder);
+            using (var resource = Assembly.GetExecutingAssembly().GetManifestResourceStream("NovaDesktop.cozy-winter-wonderland.mp3"))
+            {
+                if (resource is null) throw new InvalidOperationException("MYNO AI-Weihnachtssong fehlt.");
+                await using var output = File.Create(holidaySongPath);
+                await resource.CopyToAsync(output);
+            }
+
+            StartLocalContentServer(htmlPath, helperPath, ttsAssetsFolder, holidaySongPath);
 
             var environment = await CoreWebView2Environment.CreateAsync(null, profileFolder);
             await browser.EnsureCoreWebView2Async(environment);
@@ -213,7 +221,7 @@ internal sealed class NovaWindow : Form
         catch { return false; }
     }
 
-    private void StartLocalContentServer(string htmlPath, string helperPath, string ttsAssetsFolder)
+    private void StartLocalContentServer(string htmlPath, string helperPath, string ttsAssetsFolder, string holidaySongPath)
     {
         contentServer = new TcpListener(IPAddress.Loopback, NovaPort);
         try
@@ -226,17 +234,17 @@ internal sealed class NovaWindow : Form
                 "Der App-Port ist bereits belegt. MYNO AI ist vermutlich noch in einem anderen Fenster geöffnet. Schließe die andere Instanz und starte erneut.",
                 ex);
         }
-        _ = Task.Run(() => ServeContentAsync(htmlPath, helperPath, ttsAssetsFolder, serverStop.Token));
+        _ = Task.Run(() => ServeContentAsync(htmlPath, helperPath, ttsAssetsFolder, holidaySongPath, serverStop.Token));
     }
 
-    private async Task ServeContentAsync(string htmlPath, string helperPath, string ttsAssetsFolder, CancellationToken token)
+    private async Task ServeContentAsync(string htmlPath, string helperPath, string ttsAssetsFolder, string holidaySongPath, CancellationToken token)
     {
         try
         {
             while (!token.IsCancellationRequested && contentServer is not null)
             {
                 var client = await contentServer.AcceptTcpClientAsync(token);
-                _ = Task.Run(() => HandleRequestAsync(client, htmlPath, helperPath, ttsAssetsFolder, token), token);
+                _ = Task.Run(() => HandleRequestAsync(client, htmlPath, helperPath, ttsAssetsFolder, holidaySongPath, token), token);
             }
         }
         catch (OperationCanceledException) { }
@@ -244,7 +252,7 @@ internal sealed class NovaWindow : Form
         catch (ObjectDisposedException) { }
     }
 
-    private async Task HandleRequestAsync(TcpClient client, string htmlPath, string helperPath, string ttsAssetsFolder, CancellationToken token)
+    private async Task HandleRequestAsync(TcpClient client, string htmlPath, string helperPath, string ttsAssetsFolder, string holidaySongPath, CancellationToken token)
     {
         using (client)
         {
@@ -300,6 +308,29 @@ internal sealed class NovaWindow : Form
                             .Where(id => id is "1.9" or "1.6" || (id != null && id.StartsWith("custom-"))).ToArray()
                         : [];
                     await WriteHttpResponseAsync(stream, 200, "application/json; charset=utf-8", JsonSerializer.SerializeToUtf8Bytes(names), token);
+                    return;
+                }
+                if (requestPath == "/dev/mode/on" && method == "POST")
+                {
+                    Directory.CreateDirectory(MynoUpdater.DataFolder);
+                    if (!File.Exists(MynoUpdater.OwnerMarker)) File.WriteAllText(MynoUpdater.OwnerMarker, "enabled");
+                    await WriteHttpResponseAsync(stream, 200, "application/json; charset=utf-8",
+                        Encoding.UTF8.GetBytes("{\"enabled\":true}"), token);
+                    return;
+                }
+                if (requestPath == "/dev/mode/off" && method == "POST")
+                {
+                    if (!Program.CompiledOwnerPreview && File.Exists(MynoUpdater.OwnerMarker)) File.Delete(MynoUpdater.OwnerMarker);
+                    await WriteHttpResponseAsync(stream, 200, "application/json; charset=utf-8",
+                        JsonSerializer.SerializeToUtf8Bytes(new { enabled = Program.CompiledOwnerPreview }), token);
+                    return;
+                }
+                if (requestPath == "/dev/colab/open" && method == "POST" && OwnerPreview)
+                {
+                    const string notebook = "https://colab.research.google.com/github/RZVunlisted/MYNO-AI/blob/main/colab/MYNO-Colab-Server.ipynb";
+                    Process.Start(new ProcessStartInfo(notebook) { UseShellExecute = true });
+                    await WriteHttpResponseAsync(stream, 200, "application/json; charset=utf-8",
+                        Encoding.UTF8.GetBytes("{\"opened\":true}"), token);
                     return;
                 }
                 if (requestPath == "/models/local/chat" && method == "POST")
@@ -548,6 +579,7 @@ internal sealed class NovaWindow : Form
                 }
                 var filePath = requestPath is "/" or "/nova-chat.html" ? htmlPath
                     : requestPath == "/supertonic-helper.js" ? helperPath
+                    : requestPath == "/cozy-winter-wonderland.mp3" ? holidaySongPath
                     : null;
                 if (filePath is null && requestPath.StartsWith("/supertonic/", StringComparison.Ordinal))
                 {
@@ -568,6 +600,7 @@ internal sealed class NovaWindow : Form
                     ".html" => "text/html; charset=utf-8",
                     ".js" => "text/javascript; charset=utf-8",
                     ".json" => "application/json; charset=utf-8",
+                    ".mp3" => "audio/mpeg",
                     ".onnx" => "application/octet-stream",
                     _ => "application/octet-stream"
                 };

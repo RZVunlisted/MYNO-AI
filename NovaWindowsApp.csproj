@@ -25,6 +25,7 @@
     <EmbeddedResource Include="nova-chat.html" LogicalName="NovaDesktop.nova-chat.html" />
     <EmbeddedResource Include="supertonic-helper.js" LogicalName="NovaDesktop.supertonic-helper.js" />
     <EmbeddedResource Include="nova.ico" LogicalName="NovaDesktop.nova.ico" />
+    <EmbeddedResource Include="assets/cozy-winter-wonderland.mp3" LogicalName="NovaDesktop.cozy-winter-wonderland.mp3" />
     <EmbeddedResource Include="training/train.py" LogicalName="NovaDesktop.train.py" />
     <EmbeddedResource Include="training/data/general.jsonl" LogicalName="NovaDesktop.general.jsonl" />
     <EmbeddedResource Include="training/data/code.jsonl" LogicalName="NovaDesktop.code.jsonl" />
