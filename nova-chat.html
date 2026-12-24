@@ -333,8 +333,7 @@ $('tg').onclick=()=>$('side').classList.toggle('hide');
 $('update').onclick=async()=>{const b=$('update'),old=b.textContent;b.disabled=true;b.textContent=LANG==='de'?'Öffne …':'Opening …';try{const opened=await fetch('/updates/open',{method:'POST'});if(!opened.ok)throw new Error('GitHub konnte nicht geöffnet werden.');$('fine').textContent=LANG==='de'?'GitHub-Releases geöffnet. Dort kannst du die aktuelle Version herunterladen.':'GitHub releases opened. Download the latest version there.'}catch(e){$('fine').textContent=(LANG==='de'?'GitHub konnte nicht geöffnet werden: ':'Could not open GitHub: ')+(e.message||'Unknown error')}finally{b.disabled=false;b.textContent=old}};
 $('downloadLatest').onclick=async e=>{e.preventDefault();const a=$('downloadLatest');a.style.pointerEvents='none';try{const opened=await fetch('/updates/download',{method:'POST'});if(!opened.ok)throw new Error('Download konnte nicht geöffnet werden.');$('fine').textContent=LANG==='de'?'Der aktuelle MYNO-Download wurde im Browser geöffnet. Bei privatem GitHub-Repository bitte anmelden.':'The latest MYNO download was opened in your browser. Sign in if prompted for this private GitHub repository.'}catch(err){$('fine').textContent=(LANG==='de'?'Download konnte nicht geöffnet werden: ':'Could not open download: ')+(err.message||'Unknown error')}finally{a.style.pointerEvents=''}};
 var uname=store.get('nova.name')||'';function greet(){const t=LTXT();$('hi').textContent=t.ho+(uname?', '+uname:'')+', '+t.greeting}
-[['Schreiben','Hilf mir, einen Text zu schreiben: '],['Lernen','Erkläre mir einfach: '],['Code','Schreibe mir Code für: '],['Alltag','Gib mir einen Tipp für den Alltag: '],['Überrasche mich','Überrasche mich mit einer interessanten Frage und beantworte sie.']].forEach(([n,p])=>{
- const b=document.createElement('button');b.className='chip';b.textContent=n;b.onclick=()=>{$('in').value=p;$('in').focus();upd();if(!p.endsWith(': '))go()};$('chips').appendChild(b)});
+/* Quick actions are built from the active MYNO mode below. */
 
 /* Senden */
  let SYS='';const modeSelect=$('mynoMode');modeSelect.value=store.get('myno.mode')==='code'?'code':'normal';modeSelect.onchange=()=>{store.set('myno.mode',modeSelect.value);renderModelControls();setLang(LANG,false);$('fine').textContent=LANG==='de'?(modeSelect.value==='code'?'Code-Modus aktiviert.':'Normal-Modus aktiviert.'):(modeSelect.value==='code'?'Code mode enabled.':'Normal mode enabled.')};
@@ -598,7 +597,8 @@ async function getAI(){
  if(sampleFn)return sampleFn;
  return((src==='auto'||src==='claude')&&typeof claude==='undefined')?ollamaSample:null}
 const OWNER_PREVIEW=/*MYNO_OWNER_PREVIEW*/false;
-let devMode=OWNER_PREVIEW;
+/* Developer controls are opt-in each session, even on an owner build. */
+let devMode=false;
 async function setDevMode(enabled){
  try{
   const r=await fetch(enabled?'/dev/mode/on':'/dev/mode/off',{method:'POST',cache:'no-store'});
@@ -817,8 +817,10 @@ function applyI18n(){
 function buildChips(){
  const t=LTXT(),c=$('chips');c.innerHTML='';
  const prompts={de:['Hilf mir, einen Text zu schreiben: ','Erkläre mir einfach: ','Schreibe mir Code für: ','Gib mir einen Tipp für den Alltag: ','Überrasche mich mit einer interessanten Frage und beantworte sie.'],en:['Help me write a text: ','Explain simply: ','Write code for: ','Give me a tip for everyday life: ','Surprise me with an interesting question and answer it.'],fr:['Aide-moi à rédiger un texte : ','Explique simplement : ','Écris du code pour : ','Donne-moi un conseil pratique : ','Surprends-moi avec une question intéressante et sa réponse.'],it:['Aiutami a scrivere un testo: ','Spiega in modo semplice: ','Scrivi codice per: ','Dammi un consiglio pratico: ','Sorprendimi con una domanda interessante e la sua risposta.'],nl:['Help me een tekst te schrijven: ','Leg eenvoudig uit: ','Schrijf code voor: ','Geef me een tip voor dagelijks gebruik: ','Verras me met een interessante vraag en antwoord.'],pl:['Pomóż mi napisać tekst: ','Wyjaśnij prosto: ','Napisz kod do: ','Podaj mi codzienną wskazówkę: ','Zaskocz mnie ciekawym pytaniem i odpowiedzią.'],es:['Ayúdame a escribir un texto: ','Explícalo de forma sencilla: ','Escribe código para: ','Dame un consejo práctico: ','Sorpréndeme con una pregunta interesante y su respuesta.'],ru:['Помоги написать текст: ','Объясни просто: ','Напиши код для: ','Дай практический совет: ','Удиви меня интересным вопросом и ответом.'],uk:['Допоможи написати текст: ','Поясни просто: ','Напиши код для: ','Дай практичну пораду: ','Здивуй мене цікавим запитанням і відповіддю.'],tr:['Bir metin yazmama yardım et: ','Basitçe açıkla: ','Şunun için kod yaz: ','Günlük yaşam için bir öneri ver: ','İlginç bir soru ve yanıtıyla beni şaşırt.'],el:['Βοήθησέ με να γράψω ένα κείμενο: ','Εξήγησέ το απλά: ','Γράψε κώδικα για: ','Δώσε μου μια καθημερινή συμβουλή: ','Έκπληξέ με με μια ενδιαφέρουσα ερώτηση και απάντηση.']};
- const labels=[t.write,t.learn,t.code,t.daily,t.surprise],p=prompts[LANG]||prompts[LANG.split('-')[0]]||prompts.en;
- labels.map((n,i)=>[n,p[i]]).forEach(([n,p])=>{
+  const p=prompts[LANG]||prompts[LANG.split('-')[0]]||prompts.en;
+  const codeMode=store.get('myno.mode')==='code';
+  const actions=codeMode?[[t.code,p[2]],[t.write,p[0]],[t.learn,p[1]],[t.daily,p[3]],[t.surprise,p[4]]]:[[t.write,p[0]],[t.learn,p[1]],[t.daily,p[3]],[t.surprise,p[4]]];
+  actions.forEach(([n,p])=>{
   const b=document.createElement('button');b.className='chip';b.textContent=n;b.onclick=()=>{$('in').value=p;$('in').focus();upd();if(!p.endsWith(': '))go()};c.appendChild(b)})}
 async function dateContextText(){
  const unavailable=LANG==='de'?'Aktuelle Internetzeit nicht verfügbar. Erfinde keine aktuelle Uhrzeit.':'Current internet time is unavailable. Do not invent the current time.';
