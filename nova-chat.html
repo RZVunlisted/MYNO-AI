@@ -890,6 +890,18 @@ document.body.classList.add('holiday');
 .myno-option{display:block;width:100%;text-align:left;padding:9px 10px;border:0;border-radius:9px;background:transparent;color:inherit;font:inherit;cursor:pointer}
 .myno-option[aria-checked=true]{background:#263c59;color:#9cdbff}
 .myno-option small{display:block;color:#a6bad1;font-size:11px;margin-top:3px}
+.myno-model-pop{width:min(390px,calc(100vw - 28px));max-height:min(460px,68vh);overflow:auto;padding:9px;background:linear-gradient(155deg,rgba(17,26,43,.98),rgba(22,25,48,.98));border:1px solid rgba(119,103,255,.55);box-shadow:0 20px 60px rgba(0,0,0,.52),0 0 24px rgba(92,100,255,.13);backdrop-filter:blur(20px)}
+.myno-pop-head{padding:9px 10px 12px;margin-bottom:5px;border-bottom:1px solid rgba(152,171,210,.17)}
+.myno-pop-head strong{display:block;font-size:14px;letter-spacing:.01em}.myno-pop-head small{display:block;margin-top:3px;color:#95a9c5;font-size:11px}
+.myno-model-card{display:flex;align-items:center;gap:11px;width:100%;min-height:64px;padding:9px 10px;margin:3px 0;text-align:left;border:1px solid transparent;border-radius:12px;background:transparent;color:#e9f1ff;font:inherit;cursor:pointer;transition:background .16s ease,border-color .16s ease,transform .16s ease}
+.myno-model-card:hover{background:rgba(78,100,158,.2);border-color:rgba(133,157,221,.23)}
+.myno-model-card[aria-checked=true]{background:linear-gradient(110deg,rgba(69,61,181,.55),rgba(43,54,112,.58));border-color:#776bff;box-shadow:inset 0 0 0 1px rgba(161,143,255,.22),0 0 18px rgba(103,91,255,.14)}
+.myno-model-icon{display:grid;place-items:center;flex:none;width:36px;height:36px;border-radius:11px;background:rgba(79,142,255,.12);color:#72c6ff;font-size:20px;font-weight:700}
+.myno-model-icon.code{background:rgba(145,105,255,.14);color:#b89aff;font:700 15px ui-monospace,Consolas,monospace}
+.myno-model-copy{display:grid;gap:3px;flex:1;min-width:0}.myno-model-name{font-size:13px;font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.myno-model-description{font-size:11px;color:#a9bad3;line-height:1.35}
+.myno-model-badge{flex:none;padding:5px 8px;border-radius:999px;background:rgba(31,195,173,.14);color:#69e4d1;font-size:10px;font-weight:700;letter-spacing:.02em}
+.myno-model-badge.premium{background:rgba(255,195,75,.14);color:#ffd36b}.myno-model-check{width:18px;flex:none;color:#bbaaff;font-size:17px;font-weight:800;text-align:center}
+.myno-model-empty{padding:15px 10px;color:#a9bad3;font-size:12px;line-height:1.5}
 .myno-effort{border-top:1px solid #354c6c;margin:7px 3px 0;padding:12px 5px 5px}
 .myno-effort input{width:100%;accent-color:#58b7ff;cursor:pointer}
 .myno-effort strong{display:block;color:#9cdbff;margin-bottom:8px}
@@ -905,7 +917,7 @@ document.body.classList.add('holiday');
  side.prepend(mode);
  const box=$('box'), picker=document.createElement('div');
  picker.className='myno-picker-wrap';
- picker.innerHTML='<button class="myno-trigger" id="modelButton" aria-expanded="false"></button><button class="myno-trigger" id="effortButton" aria-expanded="false"></button><div class="myno-pop" id="modelMenu" hidden><div id="modelOptions" role="menu"></div></div><div class="myno-pop" id="effortMenu" hidden><div class="myno-effort"><strong id="effortLabel"></strong><input id="effortRange" type="range" min="0" max="4" step="1"></div></div>';
+ picker.innerHTML='<button class="myno-trigger" id="modelButton" aria-expanded="false" aria-controls="modelMenu"></button><button class="myno-trigger" id="effortButton" aria-expanded="false"></button><div class="myno-pop myno-model-pop" id="modelMenu" hidden><div class="myno-pop-head"><strong id="modelMenuTitle"></strong><small id="modelMenuHint"></small></div><div id="modelOptions" role="radiogroup" aria-labelledby="modelMenuTitle"></div></div><div class="myno-pop" id="effortMenu" hidden><div class="myno-effort"><strong id="effortLabel"></strong><input id="effortRange" type="range" min="0" max="4" step="1"></div></div>';
  box.querySelector('.row').insertBefore(picker,$('send'));
  $('profilePicker').parentElement.style.display='none';
  const update=$('update');
@@ -927,15 +939,21 @@ document.body.classList.add('holiday');
   b.onclick=()=>{action();close();sync()};return b;
  }
  function modelDetail(p){
-  const t=LTXT();
-  if(p.custom)return LANG==='de'?'Eigenes lokales Trainingsprofil':LANG==='en'?'Custom local training profile':t.training;
-  const details={
-   '1.1':t.free+' · '+t.normalDesc,
-   '1.2':t.free+' · '+t.normalDesc,
-   '1.5':t.free+' · '+t.codeDesc,
-   '1.9':t.premium+' · '+t.normalDesc,
-   '1.6':t.premium+' · '+t.codeDesc
-  };return details[p.id]||'';
+  if(p.custom)return LANG==='de'?'Eigenes lokales Trainingsprofil':'Custom local training profile';
+  const deText={'1.1':'Schnelle Antworten für Alltag und Fragen','1.2':'Mehr Details für Lernen und Schreiben','1.5':'Codehilfe für Projekte und Fehlersuche','1.9':'Mehr Aufwand für komplexe Aufgaben','1.6':'Erweiterte Analyse für Programmieraufgaben'};
+  const enText={'1.1':'Quick answers for everyday questions','1.2':'More detail for learning and writing','1.5':'Coding help for projects and debugging','1.9':'More effort for complex requests','1.6':'Deeper analysis for programming tasks'};
+  return (de()?deText:enText)[p.id]||'';
+ }
+ function modelCard(p,selected,action){
+  const button=document.createElement('button');button.className='myno-model-card';button.type='button';button.setAttribute('role','radio');button.setAttribute('aria-checked',String(selected));
+  const icon=document.createElement('span');icon.className='myno-model-icon'+(p.mode==='code'?' code':'');icon.setAttribute('aria-hidden','true');icon.textContent=p.mode==='code'?'</>':'✦';
+  const copy=document.createElement('span');copy.className='myno-model-copy';
+  const name=document.createElement('span');name.className='myno-model-name';name.textContent=profileName(p);
+  const desc=document.createElement('span');desc.className='myno-model-description';desc.textContent=modelDetail(p);
+  copy.append(name,desc);
+  const badge=document.createElement('span');badge.className='myno-model-badge'+(p.premium?' premium':'');badge.textContent=p.premium?LTXT().premium:LTXT().free;
+  const check=document.createElement('span');check.className='myno-model-check';check.setAttribute('aria-hidden','true');check.textContent=selected?'✓':'';
+  button.append(icon,copy,badge,check);button.onclick=()=>{action();close();sync()};return button;
  }
  function sync(){
   const current=$('mynoMode').value, active=activeProfile(), effort=effortValue();
@@ -948,10 +966,12 @@ document.body.classList.add('holiday');
   $('effortButton').textContent=(de()?effort.de:effort.en)+' ▾';
   $('modelButton').title=de()?'Modell auswählen':'Select model';
   $('effortButton').title=de()?'Aufwand auswählen':'Select effort';
+  $('modelMenuTitle').textContent=de()?'Modell auswählen':'Choose a model';
+  $('modelMenuHint').textContent=de()?(current==='code'?'Für Programmierung und Projekte':'Für Schreiben, Lernen und Alltag'):(current==='code'?'For programming and projects':'For writing, learning and everyday help');
   const opts=$('modelOptions');opts.replaceChildren();
-  for(const p of profileList().filter(p=>p.mode===current)){
-   opts.append(option(profileName(p),modelDetail(p),p.id===active.id,()=>{$('profilePicker').value=p.id;$('profilePicker').onchange()}));
-  }
+  const available=profileList().filter(p=>p.mode===current);
+  if(!available.length){const empty=document.createElement('div');empty.className='myno-model-empty';empty.textContent=de()?'Für diesen Modus sind gerade keine Modelle verfügbar.':'No models are currently available for this mode.';opts.append(empty)}
+  for(const p of available)opts.append(modelCard(p,p.id===active.id,()=>{$('profilePicker').value=p.id;$('profilePicker').onchange()}));
   $('effortLabel').textContent=(de()?'Aufwand: ':'Effort: ')+(de()?effort.de:effort.en);
   $('effortRange').setAttribute('aria-label',de()?'Aufwand':'Effort');
   $('effortRange').value=String(EFFORTS.indexOf(effort));
