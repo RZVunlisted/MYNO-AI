@@ -478,6 +478,34 @@ internal sealed class NovaWindow : Form
                     await WriteHttpResponseAsync(stream, 200, "application/json; charset=utf-8", JsonSerializer.SerializeToUtf8Bytes(new { path = relativePath, content }), token);
                     return;
                 }
+                if (requestPath == "/artifacts/save-html" && method == "POST")
+                {
+                    var originHeader = headerLines.FirstOrDefault(h => h.StartsWith("Origin:", StringComparison.OrdinalIgnoreCase));
+                    if (originHeader is null || !string.Equals(originHeader[7..].Trim(), $"http://127.0.0.1:{NovaPort}", StringComparison.OrdinalIgnoreCase))
+                    {
+                        await WriteHttpResponseAsync(stream, 403, "application/json; charset=utf-8", Encoding.UTF8.GetBytes("{\"error\":\"Ungültiger Ursprung.\"}"), token);
+                        return;
+                    }
+                    if (contentLength < 1 || contentLength > 2 * 1024 * 1024)
+                    {
+                        await WriteHttpResponseAsync(stream, 413, "application/json; charset=utf-8", Encoding.UTF8.GetBytes("{\"error\":\"HTML-Datei ist zu groß.\"}"), token);
+                        return;
+                    }
+                    var body = new byte[contentLength];
+                    await stream.ReadExactlyAsync(body, token);
+                    using var document = JsonDocument.Parse(body);
+                    var content = document.RootElement.GetProperty("content").GetString() ?? string.Empty;
+                    var suggestedName = document.RootElement.GetProperty("filename").GetString() ?? "MYNO-App";
+                    if (string.IsNullOrWhiteSpace(content))
+                        throw new ArgumentException("Die HTML-Datei ist leer.");
+                    var safeName = new string(suggestedName.Where(c => char.IsLetterOrDigit(c) || c == '-' || c == '_').Take(80).ToArray());
+                    var destination = await SelectHtmlDestinationAsync((safeName.Length == 0 ? "MYNO-App" : safeName) + ".html");
+                    if (destination is not null)
+                        await File.WriteAllTextAsync(destination, content, new UTF8Encoding(false), token);
+                    await WriteHttpResponseAsync(stream, 200, "application/json; charset=utf-8",
+                        JsonSerializer.SerializeToUtf8Bytes(new { saved = destination is not null }), token);
+                    return;
+                }
                 if (requestPath == "/workspace/write" && method == "POST")
                 {
                     if (contentLength < 1 || contentLength > 2 * 1024 * 1024)
@@ -760,6 +788,30 @@ internal sealed class NovaWindow : Form
         if (files.Select(x => x.Path).Distinct(StringComparer.OrdinalIgnoreCase).Count() != files.Count)
             throw new InvalidOperationException("Dieselbe Datei wurde mehrfach in einer Änderung angegeben.");
         return files;
+    }
+
+    private Task<string?> SelectHtmlDestinationAsync(string filename)
+    {
+        var completion = new TaskCompletionSource<string?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        void ShowDialog()
+        {
+            try
+            {
+                using var dialog = new SaveFileDialog
+                {
+                    Title = "MYNO – HTML-Datei speichern",
+                    FileName = filename,
+                    Filter = "HTML-Datei (*.html)|*.html",
+                    DefaultExt = "html",
+                    AddExtension = true,
+                    OverwritePrompt = true
+                };
+                completion.TrySetResult(dialog.ShowDialog(this) == DialogResult.OK ? dialog.FileName : null);
+            }
+            catch (Exception ex) { completion.TrySetException(ex); }
+        }
+        if (InvokeRequired) BeginInvoke((Action)ShowDialog); else ShowDialog();
+        return completion.Task;
     }
 
     private Task<string?> SelectWorkspaceAsync()

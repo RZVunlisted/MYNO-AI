@@ -263,11 +263,32 @@ function md(t){
  }).join('');
 }
 function addHtmlDownload(text,bubble){
- const match=text.match(/```(?:html|htm)\s*\n([\s\S]*?)```/i);
- if(!match||!/<(?:!doctype\s+html|html\b|canvas\b|body\b)/i.test(match[1]))return;
- const button=document.createElement('button');button.className='download-html';button.type='button';button.textContent=LANG==='de'?'HTML-Datei herunterladen':'Download HTML file';
- button.onclick=()=>{const blob=new Blob([match[1].trim()+'\n'],{type:'text/html;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='MYNO-Spiel.html';a.click();setTimeout(()=>URL.revokeObjectURL(url),1500)};
- bubble.insertAdjacentElement('afterend',button);
+ const blocks=[...text.matchAll(/```(?:html|htm)?[ \t]*\r?\n([\s\S]*?)```/gi)].map(m=>m[1].trim());
+ if(!blocks.length){const raw=text.match(/(?:<!doctype\s+html[^>]*>\s*)?<html\b[\s\S]*?<\/html\s*>/i);if(raw)blocks.push(raw[0]);}
+ const files=blocks.filter(s=>/<html\b/i.test(s)&&/<\/html\s*>/i.test(s));
+ if(!files.length)return;
+ const group=document.createElement('div');group.className='html-downloads';
+ files.forEach((content,i)=>{
+  const title=(content.match(/<title[^>]*>([^<]+)<\/title>/i)||[])[1]||('MYNO-App'+(files.length>1?'-'+(i+1):''));
+  const filename=title.normalize('NFKD').replace(/[^a-zA-Z0-9_-]+/g,'-').replace(/^-+|-+$/g,'').slice(0,70)||'MYNO-App';
+  const button=document.createElement('button');button.className='download-html';button.type='button';
+  const label=LANG==='de'?'HTML-Datei speichern':'Save HTML file';button.textContent=label+' · '+filename+'.html';
+  button.onclick=async()=>{
+   button.disabled=true;
+   try{
+    const r=await fetch('/artifacts/save-html',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({filename,content:content+'\n'})});
+    if(!r.ok)throw new Error('HTTP '+r.status);
+    const result=await r.json();button.textContent=result.saved?(LANG==='de'?'Gespeichert':'Saved')+' · '+filename+'.html':label+' · '+filename+'.html';
+   }catch(e){button.textContent=LANG==='de'?'Speichern fehlgeschlagen – erneut versuchen':'Save failed – retry';}
+   finally{button.disabled=false;}
+  };
+  group.appendChild(button);
+ });
+ bubble.insertAdjacentElement('afterend',group);
+}
+function requestsHtmlArtifact(text){
+ return /\b(html|htm|webseite|website|webapp)\b/i.test(text)||
+  (/\b(erstell\w*|bau\w*|mach\w*|build|create|make)\b/i.test(text)&&/(app|spiel|game|tool|dashboard|tweak|seite)/i.test(text));
 }
 function addSourceLinks(parent,sources){
  if(!Array.isArray(sources)||!sources.length)return;
@@ -362,11 +383,12 @@ async function go(){
  const b=bubble('assistant','');b.innerHTML='<span class="dots"><span></span><span></span><span></span></span>';scrollEnd();renderList();
  const input=cur.msgs.slice(-20).map(m=>({role:m.role,content:m.content}));
  let promptIndex=-1;for(let i=input.length-1;i>=0;i--)if(input[i].role==='user'){promptIndex=i;break}
- if(promptIndex>=0)input[promptIndex].content='[Systemanweisung: '+SYS+' '+effortInstruction()+' '+(await dateContextText())+(rbx.on?' Du hast Werkzeuge für Roblox Studio: hole zuerst die Studio-ID mit roblox_list_studios. Frage vor jeder Änderung am Spiel nach Bestätigung.':'')+']\n\n'+input[promptIndex].content;
+  const htmlInstruction=requestsHtmlArtifact(txt)?' For browser-based app requests, deliver a complete working standalone HTML document in one fenced html code block, including CSS and JavaScript when needed. Start with <!DOCTYPE html> and end with </html>. Implement the requested functionality with no placeholders or external dependencies. The interface offers a save button for complete HTML documents. If a browser cannot change operating-system settings, clearly explain that limitation.':'';
+  if(promptIndex>=0)input[promptIndex].content='[Systemanweisung: '+SYS+' '+effortInstruction()+' '+(await dateContextText())+htmlInstruction+(rbx.on?' Du hast Werkzeuge für Roblox Studio: hole zuerst die Studio-ID mit roblox_list_studios. Frage vor jeder Änderung am Spiel nach Bestätigung.':'')+']\n\n'+input[promptIndex].content;
  ctrl=new AbortController();let out='',webSources=[];
  try{
   webSources=await lookupWeb(txt,ctrl.signal);if(needsWebSearch(txt))input[input.length-1].content+=webContext(webSources,true);
-  const opts={cache:false,signal:ctrl.signal,onText:({text})=>{out=text;b.innerHTML=md(text);scrollEnd()}};
+  const opts={cache:false,htmlArtifact:!!htmlInstruction,signal:ctrl.signal,onText:({text})=>{out=text;b.innerHTML=md(text);scrollEnd()}};
   if(rbx.on&&rbx.tools)opts.tools=rbx.tools;
   if(sendImgs.length){let ok=false;try{ok=(await ai.limits()).images}catch(e){}if(!ok)throw new Error('Bilder werden hier nicht unterstützt.');opts.images=sendImgs.map(p=>p.blob)}
   const r=await ai(input,opts);
@@ -689,6 +711,12 @@ async function refreshOllamaModels(){
 }
 async function ollamaSample(input,opts){
  opts=opts||{};const c=opts.modelOverride?{...ollamaCfg(),model:opts.modelOverride}:ollamaCfg();
+ if(opts.htmlArtifact&&c.model.startsWith('myno-local:')){
+  const saved=store.get('nova.omodel'),base=installedModels.includes(saved)?saved:installedModels[0];
+  if(store.get('myno.baseFallback')==='false'||!base)throw new Error(LANG==='de'?'Für vollständige HTML-Apps wird ein generierendes Sprachmodell benötigt. Aktiviere ein Basismodell oder ordne eines unter MYNO Models zu.':'A generative language model is required for complete HTML apps. Enable or assign a base model in MYNO Models.');
+  const answer=await ollamaSample(input,{...opts,modelOverride:base});
+  return {...answer,source:(LANG==='de'?'Lokales Basismodell: ':'Local base model: ')+base};
+ }
  if(c.model.startsWith('myno-local:')){
   const last=[...input].reverse().find(m=>m.role==='user')?.content||'';
   const prompt=last.startsWith('[Systemanweisung:')?last.slice(last.indexOf('\n\n')+2):last;
@@ -714,7 +742,7 @@ async function ollamaSample(input,opts){
  if(opts.tools&&opts.tools.length&&opts.executeTool){
   for(let step=0;step<8;step++){
    let response;
-   try{response=await ollamaFetch('/api/chat',{method:'POST',signal:opts.signal,headers:{'Content-Type':'application/json'},body:JSON.stringify({model:c.model,messages:msgs,tools:opts.tools,stream:false,options:{num_predict:effortValue().tokens}})})}
+    try{response=await ollamaFetch('/api/chat',{method:'POST',signal:opts.signal,headers:{'Content-Type':'application/json'},body:JSON.stringify({model:c.model,messages:msgs,tools:opts.tools,stream:false,options:{num_predict:opts.htmlArtifact?Math.max(4096,effortValue().tokens):effortValue().tokens}})})}
    catch(e){if(e&&e.name==='AbortError')throw e;throw new Error('Ollama ist nicht erreichbar unter '+c.url+'. Läuft Ollama?')}
    if(!response.ok){let detail='';try{detail=(await response.text()).slice(0,240)}catch(e){}throw new Error('Ollama-Projektmodus-Fehler '+response.status+(detail?': '+detail:''))}
    const data=await response.json(),message=data.message||{},calls=Array.isArray(message.tool_calls)?message.tool_calls:[];
@@ -730,7 +758,7 @@ async function ollamaSample(input,opts){
   throw new Error(LANG==='de'?'MYNO hat zu viele Projektschritte benötigt. Bitte teile den Auftrag in kleinere Schritte.':'MYNO needed too many project steps. Please split the request into smaller steps.');
  }
  let res;
- try{res=await ollamaFetch('/api/chat',{method:'POST',signal:opts.signal,headers:{'Content-Type':'application/json'},body:JSON.stringify({model:c.model,messages:msgs,stream:true,options:{num_predict:effortValue().tokens}})})}
+  try{res=await ollamaFetch('/api/chat',{method:'POST',signal:opts.signal,headers:{'Content-Type':'application/json'},body:JSON.stringify({model:c.model,messages:msgs,stream:true,options:{num_predict:opts.htmlArtifact?Math.max(4096,effortValue().tokens):effortValue().tokens}})})}
  catch(e){if(e&&e.name==='AbortError')throw e;throw new Error('Ollama nicht erreichbar unter '+c.url+'. Läuft Ollama? Bei einer lokalen Datei muss es mit OLLAMA_ORIGINS=* gestartet sein.')}
  if(!res.ok){let t='';try{t=await res.text()}catch(e){}throw new Error('Ollama-Fehler '+res.status+(t?': '+t.slice(0,160):''))}
  const rd=res.body.getReader(),dec=new TextDecoder();let buf='',text='';
